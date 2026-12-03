@@ -35,6 +35,12 @@ PROVIDERS: dict[str, str] = {
     "openrouter": "OPENROUTER_API_KEY",
     "gateway": "MAGENT_API_KEY",       # this machine's key for talking to a middle-agentic gateway
 }
+# Secrets kept in the OS store only: never written to shell profiles, login environment or install-shell.
+# They are read by the one process that needs them (see the Hermes launcher), not by every shell.
+STORED_ONLY: dict[str, str] = {
+    "telegram": "TELEGRAM_BOT_TOKEN",  # Hermes Telegram bot
+}
+ALL_SECRETS: dict[str, str] = {**PROVIDERS, **STORED_ONLY}
 SHELLS = ("zsh", "bash", "powershell")
 BLOCK_START = "# >>> middle-agentic tokens (managed by magent token) >>>"
 BLOCK_END = "# <<< middle-agentic tokens (managed by magent token) <<<"
@@ -49,8 +55,8 @@ class TokenError(RuntimeError):
 
 
 def _check_provider(name: str) -> str:
-    if name not in PROVIDERS:
-        raise TokenError(f"unknown provider '{name}', choose one of: {', '.join(PROVIDERS)}")
+    if name not in ALL_SECRETS:
+        raise TokenError(f"unknown provider '{name}', choose one of: {', '.join(ALL_SECRETS)}")
     return name
 
 
@@ -244,7 +250,7 @@ def default_store() -> MacKeychain | WindowsVault | LinuxStore:
 
 def set_token(store, provider: str, value: str | None = None) -> str:
     _check_provider(provider)
-    secret = value if value is not None else getpass.getpass(f"{PROVIDERS[provider]} value: ")
+    secret = value if value is not None else getpass.getpass(f"{ALL_SECRETS[provider]} value: ")
     store.set(provider, secret.strip())
     return f"stored {provider} token"
 
@@ -264,7 +270,7 @@ def delete_token(store, provider: str) -> str:
 
 def list_tokens(store) -> list[str]:
     """Provider names with a stored token. Values are never printed."""
-    return [f"{name}: {'set' if store.get(name) else 'missing'} ({PROVIDERS[name]})" for name in PROVIDERS]
+    return [f"{name}: {'set' if store.get(name) else 'missing'} ({ALL_SECRETS[name]})" for name in ALL_SECRETS]
 
 
 def _lookup_line(shell: str, provider: str, variable: str, python_exe: str) -> str:
@@ -358,7 +364,9 @@ def launch_agent_plist(provider: str = "gateway") -> str:
 
     The plist holds the lookup, not the value: `security` runs at every login.
     """
-    variable = PROVIDERS[_check_provider(provider)]
+    if _check_provider(provider) in STORED_ONLY:
+        raise TokenError(f"{provider} is stored only; it cannot be used as a login environment variable")
+    variable = PROVIDERS[provider]
     service = MacKeychain.service(provider)
     lookup = f'launchctl setenv {variable} "$(/usr/bin/security find-generic-password -a "$(/usr/bin/id -un)" -s {service} -w 2>/dev/null)"'
     return f"""<?xml version="1.0" encoding="UTF-8"?>

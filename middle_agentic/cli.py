@@ -394,7 +394,7 @@ def cmd_token(args: argparse.Namespace) -> int:
     if args.action == "install-shell" and args.provider:
         return _fail("install-shell takes no provider; it adds lines for all providers")
     if args.action in ("set", "get", "delete") and not args.provider:
-        return _fail(f"token {args.action} needs a provider: {', '.join(tokens.PROVIDERS)}")
+        return _fail(f"token {args.action} needs a provider: {', '.join(tokens.ALL_SECRETS)}")
     try:
         if args.action == "install-shell":
             shell = args.shell or ("zsh" if sys.platform == "darwin" else "powershell")
@@ -859,7 +859,7 @@ def build_parser() -> argparse.ArgumentParser:
     rules_parser.add_argument("--project", help="project directory (default: cwd)")
     rules_parser.set_defaults(func=cmd_rules)
 
-    from middle_agentic.tokens import PROVIDERS
+    from middle_agentic.tokens import ALL_SECRETS
 
     gateway_setup_cmd = sub.add_parser("gateway-setup", help="run this gateway from the installed package and magent home (one-time move from a checkout)")
     gateway_setup_cmd.add_argument("--from-repo", help="source checkout to copy the database, .env and config from (read only)")
@@ -908,7 +908,7 @@ def build_parser() -> argparse.ArgumentParser:
     token.add_argument("--shell", choices=["zsh", "bash", "powershell"], help="install-shell/env: shell (default: zsh on macOS, powershell on Windows)")
     token.add_argument("--profile", help="install-shell: profile file to update (default depends on --shell)")
     token.add_argument("--dry-run", action="store_true", help="install-shell: show what would change, write nothing")
-    token.add_argument("provider", nargs="?", choices=sorted(PROVIDERS), help="anthropic, openai, gemini, openrouter")
+    token.add_argument("provider", nargs="?", choices=sorted(ALL_SECRETS), help="anthropic, openai, gemini, openrouter")
     token.add_argument("--stdin", action="store_true", help="set: read the value from stdin instead of a prompt")
     token.set_defaults(func=cmd_token)
     return parser

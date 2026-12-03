@@ -16,11 +16,13 @@ from typing import Any
 from middle_agentic.config import TierConfig
 
 TIERS_TABLE = "tier_overrides"
+ADDED_TIERS_TABLE = "runtime_tiers"
 SETTINGS_TABLE = "runtime_settings"
 
 # Fields a tier override may change. "position" is not stored per tier; ordering lives in the "order" setting.
 TIER_FIELDS = ("enabled", "model", "timeout", "price_in", "price_out", "max_concurrency", "queue_wait")
 ON_EXCEED = ("downgrade", "block")
+RESERVED_TIER_NAMES = frozenset({"auto", "middle-agent", "free", "local", "paid", "custom"})
 
 
 class OverrideError(ValueError):
@@ -68,6 +70,13 @@ class OverrideStore:
                     )"""
             )
             connection.execute(
+                f"""CREATE TABLE IF NOT EXISTS {ADDED_TIERS_TABLE} (
+                        name TEXT PRIMARY KEY,
+                        data TEXT NOT NULL,
+                        updated_ts REAL NOT NULL
+                    )"""
+            )
+            connection.execute(
                 f"""CREATE TABLE IF NOT EXISTS {SETTINGS_TABLE} (
                         key TEXT PRIMARY KEY,
                         value TEXT NOT NULL,
@@ -80,12 +89,67 @@ class OverrideStore:
         connection.row_factory = sqlite3.Row
         return connection
 
-    def version(self) -> tuple[int, float, int, float]:
-        """Changes whenever any override or setting is written or cleared."""
+    def version(self) -> tuple[int, float, int, float, int, float]:
+        """Changes whenever any override, runtime tier, or setting is written or cleared."""
         with closing(self._connect()) as connection:
             tiers = connection.execute(f"SELECT COUNT(*), COALESCE(MAX(updated_ts), 0) FROM {TIERS_TABLE}").fetchone()
+            added = connection.execute(f"SELECT COUNT(*), COALESCE(MAX(updated_ts), 0) FROM {ADDED_TIERS_TABLE}").fetchone()
             settings = connection.execute(f"SELECT COUNT(*), COALESCE(MAX(updated_ts), 0) FROM {SETTINGS_TABLE}").fetchone()
-        return (tiers[0], tiers[1], settings[0], settings[1])
+        return (tiers[0], tiers[1], added[0], added[1], settings[0], settings[1])
+
+    # -- runtime-added tiers -------------------------------------------------------------
+    def added_tiers(self) -> list[TierConfig]:
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                f"SELECT data FROM {ADDED_TIERS_TABLE} ORDER BY updated_ts ASC, name ASC"
+            ).fetchall()
+        return [TierConfig.model_validate(json.loads(row["data"])) for row in rows]
+
+    def has_added_tier(self, name: str) -> bool:
+        with closing(self._connect()) as connection:
+            row = connection.execute(f"SELECT 1 FROM {ADDED_TIERS_TABLE} WHERE name = ?", (name,)).fetchone()
+        return row is not None
+
+    def add_tier(self, config: TierConfig) -> TierConfig:
+        from middle_agentic.providers.registry import RUNTIMES
+
+        name = config.name.strip()
+        if not name or any(ch.isspace() for ch in name):
+            raise OverrideError("tier name must be non-empty and contain no whitespace")
+        if name in RESERVED_TIER_NAMES or name.startswith("profile:"):
+            raise OverrideError(f"tier name '{name}' is reserved")
+        if config.runtime not in RUNTIMES:
+            raise OverrideError(f"unknown runtime '{config.runtime}'; allowed: {', '.join(sorted(RUNTIMES))}")
+        if self.has_added_tier(name):
+            raise OverrideError(f"runtime tier '{name}' already exists")
+        normalized = config.model_copy(update={"name": name, "model": config.model.strip()})
+        if not normalized.model:
+            raise OverrideError("model must be a non-empty string")
+        now = time.time()
+        with closing(self._connect()) as connection, connection:
+            connection.execute(
+                f"INSERT INTO {ADDED_TIERS_TABLE} (name, data, updated_ts) VALUES (?, ?, ?)",
+                (name, json.dumps(normalized.model_dump()), now),
+            )
+        return normalized
+
+    def remove_tier(self, name: str) -> bool:
+        with closing(self._connect()) as connection, connection:
+            removed = connection.execute(f"DELETE FROM {ADDED_TIERS_TABLE} WHERE name = ?", (name,)).rowcount > 0
+            if not removed:
+                return False
+            connection.execute(f"DELETE FROM {TIERS_TABLE} WHERE name = ?", (name,))
+            row = connection.execute(f"SELECT value FROM {SETTINGS_TABLE} WHERE key = 'order'").fetchone()
+            if row is not None:
+                order = [item for item in json.loads(row["value"]) if item != name]
+                if order:
+                    connection.execute(
+                        f"UPDATE {SETTINGS_TABLE} SET value = ?, updated_ts = ? WHERE key = 'order'",
+                        (json.dumps(order), time.time()),
+                    )
+                else:
+                    connection.execute(f"DELETE FROM {SETTINGS_TABLE} WHERE key = 'order'")
+        return True
 
     # -- tiers ---------------------------------------------------------------------------
     def tier_overrides(self) -> dict[str, dict[str, Any]]:
@@ -175,16 +239,20 @@ class OverrideStore:
 
 
 def effective_configs(
-    base: list[TierConfig], overrides: dict[str, dict[str, Any]], order: list[str]
+    base: list[TierConfig],
+    overrides: dict[str, dict[str, Any]],
+    order: list[str],
+    added: list[TierConfig] | None = None,
 ) -> list[TierConfig]:
-    """Base tiers with overrides applied; disabled tiers removed; listed tiers first in the given order."""
-    known = {config.name for config in base}
+    """Base + runtime-added tiers with overrides applied; disabled tiers removed; listed tiers first in order."""
+    combined = [*base, *(added or [])]
+    known = {config.name for config in combined}
     for name in order:
         if name not in known:
             raise OverrideError(f"order names an unknown tier '{name}'")
-    by_name = {config.name: config for config in base}
+    by_name = {config.name: config for config in combined}
     rank = {name: index for index, name in enumerate(order)}
-    base_index = {config.name: index for index, config in enumerate(base)}
+    base_index = {config.name: index for index, config in enumerate(combined)}
     names = sorted(by_name, key=lambda name: (rank.get(name, len(order)), base_index[name]))
 
     effective: list[TierConfig] = []

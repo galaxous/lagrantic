@@ -197,36 +197,52 @@ async def chat_completions(
         daily_usd = key_daily
     if key_on_exceed is not None:
         on_exceed = key_on_exceed
+    params = {key: value for key, value in (body.model_extra or {}).items() if key in FORWARDED_PARAMS}
     budget = effective_budget(daily_usd, request_budget)
     spent = state.usage.spent_on(UsageLedger.today(), key_name)
-    decision = decide(candidates, spent_usd=spent, budget_usd=budget, on_exceed=on_exceed)
+    reserved = state.reservations.reserved(key_name)
+    decision = decide(
+        candidates,
+        spent_usd=spent,
+        reserved_usd=reserved,
+        budget_usd=budget,
+        on_exceed=on_exceed,
+        messages=messages,
+        params=params,
+    )
     if decision.status == "blocked":
-        return _budget_exceeded_response(state, spent, budget, on_exceed)
+        return _budget_exceeded_response(state, decision.spent_usd, budget, on_exceed)
+    reservation = state.reservations.reserve(key_name, decision.estimated_usd)
     ctx = {"key": key_name, "job": _job_label(x_job), "stream": body.stream}
 
-    if use_memory and user_text:
-        messages = await pre_hook(state, session_id, messages, user_text)
+    try:
+        if use_memory and user_text:
+            messages = await pre_hook(state, session_id, messages, user_text)
 
-    params = {key: value for key, value in (body.model_extra or {}).items() if key in FORWARDED_PARAMS}
+        if body.stream:
+            try:
+                result = await state.router.stream(messages, params, tiers=decision.tiers, ctx=ctx)
+            except AllTiersFailedError as exc:
+                state.reservations.release(reservation)
+                return _all_failed_response(exc)
+            headers = _gateway_headers(
+                state, result.tier.name, result.tier.tier, result.tier.model, session_id, len(result.attempts), decision.status
+            )
+            return StreamingResponse(
+                _sse_events(state, result, session_id, user_text if use_memory else "", reservation),
+                media_type="text/event-stream",
+                headers={**headers, "Cache-Control": "no-cache"},
+            )
 
-    if body.stream:
         try:
-            result = await state.router.stream(messages, params, tiers=decision.tiers, ctx=ctx)
+            response, tier, attempts = await state.router.complete(messages, params, tiers=decision.tiers, ctx=ctx)
         except AllTiersFailedError as exc:
             return _all_failed_response(exc)
-        headers = _gateway_headers(
-            state, result.tier.name, result.tier.tier, result.tier.model, session_id, len(result.attempts), decision.status
-        )
-        return StreamingResponse(
-            _sse_events(state, result, session_id, user_text if use_memory else ""),
-            media_type="text/event-stream",
-            headers={**headers, "Cache-Control": "no-cache"},
-        )
-
-    try:
-        response, tier, attempts = await state.router.complete(messages, params, tiers=decision.tiers, ctx=ctx)
-    except AllTiersFailedError as exc:
-        return _all_failed_response(exc)
+        finally:
+            state.reservations.release(reservation)
+    except BaseException:
+        state.reservations.release(reservation)
+        raise
 
     payload = jsonable_encoder(response.model_dump())
     choices = payload.get("choices") or [{}]
@@ -241,7 +257,9 @@ async def chat_completions(
     return JSONResponse(content=payload, headers=headers)
 
 
-async def _sse_events(state: GatewayState, result: StreamResult, session_id: str, user_text: str) -> AsyncIterator[str]:
+async def _sse_events(
+    state: GatewayState, result: StreamResult, session_id: str, user_text: str, reservation: str = ""
+) -> AsyncIterator[str]:
     parts: list[str] = []
     usage: Any = None
     outcome = "aborted"  # stays this way if the client disconnects mid-stream
@@ -262,7 +280,10 @@ async def _sse_events(state: GatewayState, result: StreamResult, session_id: str
             yield f"data: {json.dumps({'error': {'message': str(exc), 'type': 'stream_error'}})}\n\n"
         yield "data: [DONE]\n\n"
     finally:
-        state.router.record_stream(result, text="".join(parts), usage=usage, status=outcome)
+        try:
+            state.router.record_stream(result, text="".join(parts), usage=usage, status=outcome)
+        finally:
+            state.reservations.release(reservation)
 
     if user_text and parts:
         state.spawn(post_hook(

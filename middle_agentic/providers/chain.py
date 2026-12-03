@@ -123,8 +123,12 @@ class ModelRouter:
     def base_configs(self) -> list[TierConfig]:
         return list(self._configs or [])
 
+    def all_configs(self) -> list[TierConfig]:
+        added = self._overrides.added_tiers() if self._overrides is not None else []
+        return [*self.base_configs, *added]
+
     def current_tiers(self) -> list[ResolvedTier]:
-        """The chain as it stands now: base config plus runtime overrides, rebuilt only when they change."""
+        """The chain as it stands now: base config plus runtime tiers and overrides, rebuilt only when they change."""
         if self._configs is None:
             return self._static_tiers
         version = self._overrides.version() if self._overrides is not None else None
@@ -133,7 +137,8 @@ class ModelRouter:
 
             overrides = self._overrides.tier_overrides() if self._overrides is not None else {}
             order = self._overrides.order() if self._overrides is not None else []
-            self._effective = resolve_chain(effective_configs(self._configs, overrides, order))
+            added = self._overrides.added_tiers() if self._overrides is not None else []
+            self._effective = resolve_chain(effective_configs(self._configs, overrides, order, added))
             self._effective_version = version
         return self._effective
 

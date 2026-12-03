@@ -8,11 +8,12 @@ config.yaml is never rewritten. Every call is written to the audit log with the 
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from middle_agentic.config import TierConfig
 from middle_agentic.providers.chain import UnknownModelError
 from middle_agentic.server.api_keys import ApiKeyError
 from middle_agentic.server.auth import require_scopes
@@ -21,6 +22,29 @@ from middle_agentic.server.state import GatewayState, get_state
 from middle_agentic.server.usage import UsageLedger
 
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_scopes("admin"))])
+
+
+class ModelCreate(BaseModel):
+    """Runtime tier added without editing config.yaml."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1)
+    tier: Literal["free", "local", "paid", "custom"] = "custom"
+    runtime: str = Field(min_length=1)
+    model: str = Field(min_length=1)
+    api_base: str | None = None
+    api_key_env: str | None = None
+    timeout: float | None = Field(default=None, gt=0)
+    price_in: float | None = Field(default=None, ge=0)
+    price_out: float | None = Field(default=None, ge=0)
+    max_concurrency: int | None = Field(default=None, ge=0)
+    queue_wait: float = Field(default=30.0, ge=0)
+    daily_request_cap: int | None = Field(default=None, ge=0)
+    reset_tz: str | None = None
+    cooldown_seconds: float = Field(default=900.0, ge=0)
+    supports_tools: bool | None = None
+    context_window: int | None = Field(default=None, ge=0)
 
 
 class ModelPatch(BaseModel):
@@ -61,12 +85,12 @@ class KeyBudgetPatch(BaseModel):
 
 
 def _known_names(state: GatewayState) -> set[str]:
-    return {config.name for config in state.router.base_configs}
+    return {config.name for config in state.router.all_configs()}
 
 
 def _require_known(state: GatewayState, name: str) -> None:
     if name not in _known_names(state):
-        raise HTTPException(status_code=404, detail=f"no tier named '{name}' in config.yaml")
+        raise HTTPException(status_code=404, detail=f"no tier named '{name}'")
 
 
 def _bad_request(exc: OverrideError) -> HTTPException:
@@ -97,6 +121,7 @@ def _budget_report(state: GatewayState, key: str | None = None) -> dict[str, Any
         "day": today,
         "daily_usd": daily,  # 0 means no cap
         "spent_usd": round(state.usage.spent_on(today), 6),
+        "reserved_usd": round(state.reservations.reserved(), 6),
         "on_exceed": on_exceed,
         "source": "runtime" if state.overrides.budget() else "config",
     }
@@ -110,6 +135,7 @@ def _budget_report(state: GatewayState, key: str | None = None) -> dict[str, Any
             "effective_daily_usd": key_daily if key_daily is not None else daily,
             "effective_on_exceed": key_on_exceed or on_exceed,
             "spent_usd": round(state.usage.spent_on(today, key), 6),
+            "reserved_usd": round(state.reservations.reserved(key), 6),
         }
     return report
 
@@ -136,11 +162,12 @@ async def models(request: Request) -> dict[str, Any]:
     state = get_state(request)
     overrides = state.overrides.tier_overrides()
     order = state.overrides.order()
+    added_names = {tier.name for tier in state.overrides.added_tiers()}
     live = {tier["name"]: tier for tier in await state.router.describe()}
     position = {name: index for index, name in enumerate(order)}
 
     rows: list[dict[str, Any]] = []
-    for config in state.router.base_configs:
+    for config in state.router.all_configs():
         name = config.name
         change = overrides.get(name, {})
         enabled = change.get("enabled", True)
@@ -149,6 +176,8 @@ async def models(request: Request) -> dict[str, Any]:
             "tier": config.tier,
             "runtime": config.runtime,
             "model": change.get("model", config.model),
+            "api_base": config.api_base,
+            "source": "runtime" if name in added_names else "config",
             "enabled": enabled,
             "position": position.get(name),
             "timeout": change.get("timeout", config.timeout),
@@ -171,6 +200,19 @@ async def models(request: Request) -> dict[str, Any]:
 
 
 # -- live changes ------------------------------------------------------------------------
+@router.post("/models", status_code=201)
+async def create_model(body: ModelCreate, request: Request) -> dict[str, Any]:
+    state = get_state(request)
+    name = body.name.strip()
+    if name in _known_names(state):
+        raise HTTPException(status_code=409, detail=f"tier '{name}' already exists")
+    try:
+        saved = state.overrides.add_tier(TierConfig.model_validate(body.model_dump()))
+    except OverrideError as exc:
+        raise _bad_request(exc) from exc
+    return {"name": saved.name, "tier": saved.model_dump(), "source": "runtime"}
+
+
 @router.delete("/models/order")
 async def clear_order(request: Request) -> dict[str, Any]:
     state = get_state(request)
@@ -189,9 +231,18 @@ async def test_model(name: str, request: Request) -> dict[str, Any]:
 
 
 @router.delete("/models/{name}")
-async def reset_model(name: str, request: Request) -> dict[str, Any]:
+async def reset_or_remove_model(
+    name: str, request: Request, remove: bool = Query(default=False)
+) -> dict[str, Any]:
     state = get_state(request)
     _require_known(state, name)
+    if state.overrides.has_added_tier(name):
+        return {"name": name, "removed": state.overrides.remove_tier(name), "reset": True}
+    if remove:
+        raise HTTPException(
+            status_code=400,
+            detail=f"tier '{name}' is defined in config.yaml and cannot be removed; use disable instead",
+        )
     return {"name": name, "reset": state.overrides.clear_tier(name)}
 
 

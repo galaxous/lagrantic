@@ -622,6 +622,38 @@ def cmd_models(args: argparse.Namespace) -> int:
     def run() -> int:
         with _client(args) as client:
             action, names = args.action, args.names
+            if action == "add":
+                if len(names) != 1:
+                    return _fail("models add takes exactly one tier name")
+                if not args.runtime or not args.model:
+                    return _fail("models add requires --runtime and --model")
+                supports_tools = True if args.supports_tools else (False if args.no_tools else None)
+                result = client.add_model(
+                    names[0],
+                    runtime=args.runtime,
+                    model=args.model,
+                    tier=args.tier or "custom",
+                    api_base=args.api_base,
+                    api_key_env=args.api_key_env,
+                    timeout=args.timeout,
+                    price_in=args.price_in,
+                    price_out=args.price_out,
+                    max_concurrency=args.concurrency,
+                    queue_wait=args.queue_wait,
+                    daily_request_cap=args.daily_cap,
+                    reset_tz=args.reset_tz,
+                    cooldown_seconds=args.cooldown,
+                    supports_tools=supports_tools,
+                    context_window=args.context_window,
+                )
+                _print_json(result) if args.json else print(f"added runtime tier {names[0]} ({args.runtime}/{args.model})")
+                return 0
+            if action == "remove":
+                if len(names) != 1:
+                    return _fail("models remove takes exactly one tier name")
+                result = client.remove_model(names[0])
+                _print_json(result) if args.json else print(f"removed runtime tier {names[0]}")
+                return 0
             if action in ("enable", "disable", "set"):
                 if len(names) != 1:
                     return _fail(f"models {action} takes exactly one tier name")
@@ -802,19 +834,30 @@ def build_parser() -> argparse.ArgumentParser:
     budget.add_argument("--json", action="store_true")
     budget.set_defaults(func=cmd_budget)
 
-    models = sub.add_parser("models", help="model tiers: list, enable/disable, change, reorder, reset (needs an admin key)")
+    models = sub.add_parser("models", help="model tiers: list, add/remove, enable/disable, change, reorder, reset (needs an admin key)")
     add_target(models)
     models.add_argument(
         "action", nargs="?", default="list",
-        choices=["list", "enable", "disable", "set", "reorder", "reset", "test"],
+        choices=["list", "add", "remove", "enable", "disable", "set", "reorder", "reset", "test"],
     )
     models.add_argument("names", nargs="*", help="tier name(s); reorder takes them in the new order")
-    models.add_argument("--model", help="set: provider model id for this tier")
-    models.add_argument("--timeout", type=float, help="set: seconds per request")
-    models.add_argument("--price-in", type=float, help="set: USD per 1M input tokens")
-    models.add_argument("--price-out", type=float, help="set: USD per 1M output tokens")
-    models.add_argument("--concurrency", type=int, help="set: parallel requests (0 = no limit)")
-    models.add_argument("--queue-wait", type=float, help="set: seconds to wait for a slot before moving on")
+    models.add_argument("--runtime", help="add: provider runtime (e.g. ollama, gemini, openai, vllm, llamacpp)")
+    models.add_argument("--tier", choices=["free", "local", "paid", "custom"], help="add: tier label (default custom)")
+    models.add_argument("--api-base", help="add: custom base URL (e.g. remote Ollama/vLLM node)")
+    models.add_argument("--api-key-env", help="add: env var name holding the provider API key")
+    models.add_argument("--model", help="add/set: provider model id for this tier")
+    models.add_argument("--timeout", type=float, help="add/set: seconds per request")
+    models.add_argument("--price-in", type=float, help="add/set: USD per 1M input tokens")
+    models.add_argument("--price-out", type=float, help="add/set: USD per 1M output tokens")
+    models.add_argument("--concurrency", type=int, help="add/set: parallel requests (0 = no limit)")
+    models.add_argument("--queue-wait", type=float, help="add/set: seconds to wait for a slot before moving on")
+    models.add_argument("--daily-cap", type=int, help="add: daily request cap")
+    models.add_argument("--reset-tz", help="add: IANA timezone for daily cap reset (e.g. America/Los_Angeles)")
+    models.add_argument("--cooldown", type=float, help="add: rate-limit cooldown in seconds")
+    models.add_argument("--context-window", type=int, help="add: max prompt tokens")
+    tools_group = models.add_mutually_exclusive_group()
+    tools_group.add_argument("--supports-tools", action="store_true", help="add: mark tier as supporting tool calls")
+    tools_group.add_argument("--no-tools", action="store_true", help="add: mark tier as not supporting tool calls")
     models.add_argument("--all", action="store_true", help="reset: every override and the order")
     models.add_argument("--json", action="store_true")
     models.set_defaults(func=cmd_models)

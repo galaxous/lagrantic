@@ -131,6 +131,49 @@ class MiddleAgentClient:
     def _given(**fields: Any) -> dict[str, Any]:
         return {key: value for key, value in fields.items() if value is not None}
 
+    def add_model(
+        self,
+        name: str,
+        *,
+        runtime: str,
+        model: str,
+        tier: str = "custom",
+        api_base: str | None = None,
+        api_key_env: str | None = None,
+        timeout: float | None = None,
+        price_in: float | None = None,
+        price_out: float | None = None,
+        max_concurrency: int | None = None,
+        queue_wait: float | None = None,
+        daily_request_cap: int | None = None,
+        reset_tz: str | None = None,
+        cooldown_seconds: float | None = None,
+        supports_tools: bool | None = None,
+        context_window: int | None = None,
+    ) -> dict[str, Any]:
+        body = self._given(
+            name=name,
+            tier=tier,
+            runtime=runtime,
+            model=model,
+            api_base=api_base,
+            api_key_env=api_key_env,
+            timeout=timeout,
+            price_in=price_in,
+            price_out=price_out,
+            max_concurrency=max_concurrency,
+            queue_wait=queue_wait,
+            daily_request_cap=daily_request_cap,
+            reset_tz=reset_tz,
+            cooldown_seconds=cooldown_seconds,
+            supports_tools=supports_tools,
+            context_window=context_window,
+        )
+        return self._request("POST", "/admin/models", json=body).json()
+
+    def remove_model(self, name: str) -> dict[str, Any]:
+        return self._request("DELETE", f"/admin/models/{name}", params={"remove": "true"}).json()
+
     def patch_model(self, name: str, **changes: Any) -> dict[str, Any]:
         return self._request("PATCH", f"/admin/models/{name}", json=self._given(**changes)).json()
 

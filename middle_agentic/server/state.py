@@ -13,6 +13,7 @@ from middle_agentic.hooks import HookDeps
 from middle_agentic.memory.graph import GraphMemory
 from middle_agentic.server.api_keys import ApiKeyStore
 from middle_agentic.providers.chain import ModelRouter
+from middle_agentic.server.budget import BudgetReservations
 from middle_agentic.server.overrides import OverrideStore
 from middle_agentic.server.usage import UsageLedger
 
@@ -27,6 +28,7 @@ class GatewayState:
     keys: ApiKeyStore
     usage: UsageLedger
     overrides: OverrideStore
+    reservations: BudgetReservations = field(default_factory=BudgetReservations)
     _tasks: set[asyncio.Task[Any]] = field(default_factory=set)
 
     def budget_policy(self) -> tuple[float, str]:

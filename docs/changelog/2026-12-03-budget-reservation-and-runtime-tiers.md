@@ -1,8 +1,8 @@
-# 2026-12-03 · Tahmini bütçe rezervasyonu ve çalışma zamanında katman ekleme/silme · commit bekliyor
+# 2026-12-03 · Tahmini bütçe rezervasyonu ve çalışma zamanında katman ekleme/silme · main'de (af69f35), v0.8.0
 
 ## Durum
 
-`commit bekliyor`. Kod ve testler hazır. Faz 1'in kalan son maddesi (madde 7: tahmini bütçe rezervasyonu) ile çalışma zamanında yeni katman ekleme/silme tamamlandı.
+`main'de` (af69f35). v0.8.0 olarak yayınlandı. Faz 1'in kalan son maddesi (madde 7: tahmini bütçe rezervasyonu) ile çalışma zamanında yeni katman ekleme/silme tamamlandı.
 
 ## Değişenler
 

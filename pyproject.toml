@@ -3,9 +3,9 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "middle-agentic"
+name = "lagrantic"
 version = "0.9.0"
-description = "Cross-platform middle-agent node: bootstrap, LLM gateway with fallback chain, graph memory, hooks, CLI, SDK and MCP server."
+description = "lagrantic: cross-platform agentic network node — LLM gateway with fallback chain, graph memory, hooks, CLI, SDK and MCP server."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -23,6 +23,7 @@ dependencies = [
 dev = ["pytest>=8.0", "pytest-asyncio>=0.23"]
 
 [project.scripts]
+lagrant = "middle_agentic.cli:main"
 magent = "middle_agentic.cli:main"
 
 [tool.setuptools.packages.find]

@@ -848,7 +848,7 @@ def cmd_hook(args: argparse.Namespace) -> int:
 
 # ---------------------------------------------------------------------------- parser
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="magent", description="middle-agentic node: gateway, local LLM and client tools")
+    parser = argparse.ArgumentParser(prog="lagrant", description="lagrantic node: gateway, local LLM and client tools (magent alias supported)")
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 

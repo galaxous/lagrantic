@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <radialGradient id="lagrantic-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#818CF8" stop-opacity="0.45"/>
+      <stop offset="65%" stop-color="#6366F1" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#4F46E5" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="lagrantic-orbit" x1="16" y1="16" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#C084FC"/>
+    </linearGradient>
+    <linearGradient id="lagrantic-core" x1="48" y1="48" x2="80" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Subtle orbital glow -->
+  <circle cx="64" cy="64" r="56" fill="url(#lagrantic-glow)"/>
+
+  <!-- Three tilted equilibrium orbits -->
+  <ellipse cx="64" cy="64" rx="46" ry="18" transform="rotate(-30 64 64)" stroke="url(#lagrantic-orbit)" stroke-width="2.5" stroke-opacity="0.85"/>
+  <ellipse cx="64" cy="64" rx="46" ry="18" transform="rotate(30 64 64)" stroke="url(#lagrantic-orbit)" stroke-width="2.5" stroke-opacity="0.7"/>
+  <ellipse cx="64" cy="64" rx="46" ry="18" transform="rotate(90 64 64)" stroke="url(#lagrantic-orbit)" stroke-width="2.5" stroke-opacity="0.55"/>
+
+  <!-- 3 Lagrange equilibrium nodes: Client, Cloud, Local LLM -->
+  <circle cx="64" cy="18" r="6" fill="#38BDF8"/>
+  <circle cx="24.2" cy="87" r="6" fill="#A78BFA"/>
+  <circle cx="103.8" cy="87" r="6" fill="#C084FC"/>
+
+  <!-- Central Gateway Hub -->
+  <circle cx="64" cy="64" r="14" fill="url(#lagrantic-core)"/>
+  <circle cx="64" cy="64" r="6" fill="#F8FAFC"/>
+</svg>

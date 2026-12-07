@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "middle-agentic"
-version = "0.8.0"
+version = "0.9.0"
 description = "Cross-platform middle-agent node: bootstrap, LLM gateway with fallback chain, graph memory, hooks, CLI, SDK and MCP server."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -16,6 +16,7 @@ dependencies = [
     "pyyaml>=6.0",
     "requests>=2.32.0",
     "mcp>=1.2.0",
+    "opentelemetry-api>=1.20.0,<1.46.0",
 ]
 
 [project.optional-dependencies]

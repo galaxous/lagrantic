@@ -41,17 +41,15 @@ flowchart LR
 ## TODO Listesi
 
 ### 1. RackNerd VPS (2.5 GB RAM) — Tek Komutla Merkezi Gateway Kurulumu
-- [ ] **Tek komutlu / tek tıklı VPS kurulum akışı** (`gateway`-only profil: `llm` rolü kapalı, 2.5 GB RAM için hafif systemd servisi, Tailscale katılımı, UFW/firewall yalnızca tailnet'ten `:8000`).
-- [ ] **Mevcut Mac gateway verilerinin taşınması:** Eski Mac gateway'deki `agent_memory.db`, anahtarlar ve yapılandırmanın RackNerd'e güvenli aktarımı.
-- [ ] **İki Mac'in `client` rolüne geçirilmesi:** Eski gateway servisinin Mac'te kapatılıp her iki MacBook'un da RackNerd gateway'e `magent client-setup` ile bağlanması.
+- [x] **VPS gateway-only kurulumu:** `racknerd-gateway` (`100.123.100.108:8000`), `roles: [gateway]`, `systemd --user` + `linger`, UFW yalnızca `tailscale0` -> `8000`.
+- [x] **Mevcut Mac gateway verilerinin taşınması:** `agent_memory.db` (462 node, 573 edge, 14 oturum) ve 4 bulut sağlayıcı anahtarı (`chmod 600`) RackNerd'e aktarıldı.
+- [ ] **İki Mac'in `client` rolüne geçirilmesi:** MacBook #1 (`macbook-m4`) `client` rolüne geçirildi ve doğrulandı; MacBook #2 geçişi bekliyor.
 - [ ] **Canlı model doğrulaması:** RackNerd üzerinde `magent models test <katman>` ile bulut model kimlikleri ve fiyatlarının doğrulanması.
 
 ### 2. Redundant Yedekleme Planı (DB & Gateway State)
-- [ ] **SQLite online backup komutu** (`magent backup create|restore|status` — WAL uyumlu `sqlite3.Connection.backup()` ile kesintisiz tutarlı snapshot).
-- [ ] **Otomatik zamanlanmış yedekleme** (systemd timer / cron) ve **çoklu hedef (redundancy)**:
-  - Yerel rotasyonlu kopya (son N gün),
-  - Uzak hedef senkronizasyonu (Tailscale üzerindeki Mac'e rsync/pull veya S3/R2/Backblaze B2 / Google Drive şifreli kopya).
-- [ ] **Yedek doğrulama ve geri yükleme testi** (`PRAGMA integrity_check` + tatbikat).
+- [x] **SQLite online backup komutu** (`magent backup create|list|verify|restore` — WAL uyumlu `sqlite3.Connection.backup()`, `PRAGMA integrity_check`, gzip + SHA-256 + `--mirror`).
+- [x] **Otomatik zamanlanmış yedekleme** (`magent backup schedule` — `systemd --user` `magent-backup.timer`, günlük, son 14 yedek).
+- [ ] **Uzak hedef senkronizasyonu (`--mirror`):** Tailscale üzerindeki Mac'e veya bulut deposuna (R2/S3/Drive) ikinci kopya eklenmesi.
 
 ### 3. Local LLM Supporter & Multi-Local-LLM Mimarisi (Mini PC — 16 GB RAM, henüz gelmedi)
 - [ ] **Ayrık `llm`-only node kurulum profili:** Mini PC'de yalnızca Ollama/vLLM + Tailscale dinleme (gateway çalıştırmadan, yalnızca tailnet IP'sine bağlı güvenli erişim).

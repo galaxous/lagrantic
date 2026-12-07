@@ -452,6 +452,85 @@ def cmd_rules(args: argparse.Namespace) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------- backup
+def cmd_backup(args: argparse.Namespace) -> int:
+    from middle_agentic import backup as backup_mod
+
+    settings = load_settings()
+    db_path = settings.memory.resolved_db_path()
+    dest_dir = Path(args.dir).expanduser() if args.dir else backup_mod.default_backup_dir()
+    try:
+        if args.action == "create":
+            result = backup_mod.create_backup(
+                db_path,
+                dest_dir,
+                compress=not args.no_compress,
+                keep=args.keep,
+                mirrors=args.mirror or [],
+            )
+            if args.json:
+                _print_json(result.as_dict())
+            else:
+                print(f"backup created: {result.path} ({result.size_bytes} bytes, sha256={result.sha256[:12]}...)")
+                if result.pruned:
+                    print(f"pruned {result.pruned} old backup(s)")
+                for mirror in result.mirrors:
+                    status = "ok" if mirror.ok else "FAILED"
+                    print(f"mirror [{status}] {mirror.target}: {mirror.detail}")
+            return 0
+        if args.action == "list":
+            rows = backup_mod.list_backups(dest_dir)
+            if args.json:
+                _print_json(rows)
+                return 0
+            if not rows:
+                print(f"no backups in {dest_dir}")
+                return 0
+            print(f"{'MODIFIED':<20} {'SIZE':>10}  FILE")
+            for row in rows:
+                print(f"{row['modified']:<20} {row['size_bytes']:>10}  {row['name']}")
+            return 0
+        if args.action == "verify":
+            target = Path(args.file).expanduser() if args.file else None
+            if target is None:
+                rows = backup_mod.list_backups(dest_dir)
+                if not rows:
+                    return _fail(f"no backups found in {dest_dir}")
+                target = Path(rows[0]["path"])
+            info = backup_mod.verify_backup(target)
+            if args.json:
+                _print_json(info)
+            else:
+                counts = ", ".join(f"{k}={v}" for k, v in info["counts"].items())
+                print(f"{'OK' if info['ok'] else 'CORRUPT'}: {info['path']} ({counts})")
+            return 0 if info["ok"] else 1
+        if args.action == "restore":
+            if not args.file:
+                return _fail("backup restore requires a backup file path")
+            if not args.yes:
+                info = backup_mod.verify_backup(Path(args.file))
+                print(f"verified {info['path']} ({info['counts']}); re-run with --yes to replace {db_path}")
+                return 0
+            result = backup_mod.restore_backup(Path(args.file), db_path)
+            _print_json(result) if args.json else print(f"restored {result['restored_to']} (safety copy: {result['safety_copy']})")
+            return 0
+        if args.action == "schedule":
+            msg = backup_mod.install_backup_schedule(
+                dest_dir if args.dir else None,
+                on_calendar=args.on_calendar,
+                keep=args.keep,
+                mirrors=args.mirror or [],
+            )
+            print(msg)
+            return 0
+        if args.action == "unschedule":
+            print(backup_mod.uninstall_backup_schedule())
+            return 0
+    except backup_mod.BackupError as exc:
+        return _fail(str(exc))
+    return 0
+
+
 # ---------------------------------------------------------------------------- llm
 def cmd_llm(args: argparse.Namespace) -> int:
     from middle_agentic import llm as llm_module
@@ -945,6 +1024,18 @@ def build_parser() -> argparse.ArgumentParser:
     memory_cmd.add_argument("--older-than-days", type=float, help="purge: delete soft-deleted rows older than this")
     memory_cmd.add_argument("--yes", action="store_true", help="purge: really delete (default is a dry run)")
     memory_cmd.set_defaults(func=cmd_memory)
+
+    backup_cmd = sub.add_parser("backup", help="online SQLite backups, verification, restore and redundant mirrors (run on the gateway)")
+    backup_cmd.add_argument("action", choices=["create", "list", "verify", "restore", "schedule", "unschedule"])
+    backup_cmd.add_argument("file", nargs="?", help="verify/restore: path to backup file (verify defaults to latest)")
+    backup_cmd.add_argument("--dir", help="backup directory (default: ~/.config/middle-agentic/backups)")
+    backup_cmd.add_argument("--keep", type=int, default=14, help="create/schedule: number of backups to retain (default 14)")
+    backup_cmd.add_argument("--mirror", action="append", default=[], help="create/schedule: redundant mirror path or user@host:/dir (repeatable)")
+    backup_cmd.add_argument("--no-compress", action="store_true", help="create: write uncompressed .db instead of .db.gz")
+    backup_cmd.add_argument("--on-calendar", default="daily", help="schedule: systemd OnCalendar expression (default: daily)")
+    backup_cmd.add_argument("--yes", action="store_true", help="restore: actually overwrite the live database")
+    backup_cmd.add_argument("--json", action="store_true")
+    backup_cmd.set_defaults(func=cmd_backup)
 
     token = sub.add_parser("token", help="store and read API tokens in the macOS Keychain")
     token.add_argument("action", choices=["set", "get", "delete", "list", "env", "install-shell", "login-env", "login-env-remove"])

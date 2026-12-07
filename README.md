@@ -333,11 +333,16 @@ magent budget set --daily 0.5 [--on-exceed block]   # sınırı yeniden başlatm
 magent budget reset                                 # config.yaml'daki değere dön
 magent models [--json]                              # sıra, durum, fiyat, çalışan/limit (admin anahtarı gerekir)
 magent models disable|enable <katman>               # katmanı zincirden çıkar / geri koy
+magent models add <katman> --runtime R --model M [--api-base URL]   # çalışma zamanında yeni katman ekle
+magent models remove <katman>                         # çalışma zamanında eklenen katmanı sil
 magent models set <katman> [--model M] [--timeout S] [--price-in X] [--price-out Y] [--concurrency N] [--queue-wait S]
 magent models reorder <katman1> <katman2> ...       # zincir sırasını değiştir (listelenmeyenler sonda kalır)
 magent models reset [<katman>...] [--all]           # config.yaml'daki haline dön
 magent models test <katman>                         # tek kısa istekle katmanı sına (maliyet ve gecikme gösterir)
 magent budget --key <ad> | set --key <ad> --daily X | reset --key <ad>   # anahtar başına bütçe
+magent backup create [--mirror yol|user@host:/dizin] [--keep 14]         # WAL uyumlu online SQLite yedeği
+magent backup list | verify [dosya] | restore <dosya> --yes              # yedek listele, doğrula, geri yükle
+magent backup schedule [--on-calendar daily] [--mirror ...]              # otomatik yedekleme (systemd timer)
 magent llm pull qwen2.5:7b | list | status
 magent serve                                   # gateway'i ön planda çalıştır
 magent service install | uninstall | status
@@ -510,9 +515,9 @@ python3.12 -m venv venv && ./venv/bin/pip install -e ".[dev]"
 
 Testler LiteLLM'i mock'lar. SDK, MCP server ve hook scripti gerçek bir uvicorn sunucusuna karşı ayrı process'lerde test edilir. `uvicorn gateway:app` geriye uyumluluk için hâlâ çalışır.
 
-### Değişiklik günlüğü
+### Değişiklik günlüğü ve yol haritası
 
-Her özellik, commit atılmadan önce [`docs/changelog/`](docs/changelog/README.md) altında tarihli bir dosyaya işlenir (`YYYY-MM-DD-konu.md`). Dosyalar Durum, Değişenler, Doğrulama ve Açık kalanlar bölümlerinden oluşur. Dizin ve kurallar için [`docs/changelog/README.md`](docs/changelog/README.md) dosyasına bakın.
+Her özellik, commit atılmadan önce [`docs/changelog/`](docs/changelog/README.md) altında tarihli bir dosyaya işlenir (`YYYY-MM-DD-konu.md`). Dosyalar Durum, Değişenler, Doğrulama ve Açık kalanlar bölümlerinden oluşur. Dizin ve kurallar için [`docs/changelog/README.md`](docs/changelog/README.md), kişisel Tailscale ağı ve sıradaki hedefler için [`docs/ROADMAP.md`](docs/ROADMAP.md) dosyasına bakın.
 
 ## Sorun giderme
 

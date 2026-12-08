@@ -472,6 +472,9 @@ def cmd_telegram(args: argparse.Namespace) -> int:
             print(f"saved {path} (chmod 600)")
             return 0
         if args.action == "run":
+            import logging
+
+            logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
             cfg = tg.load_telegram_config()
             asyncio.run(tg.run_bot(cfg))
             return 0

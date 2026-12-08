@@ -35,6 +35,7 @@ export default defineConfig({
         nav: [
           { text: 'Guide', link: '/guide/getting-started' },
           { text: 'Commands', link: '/commands/README' },
+          { text: 'API', link: '/api/README' },
           { text: 'Operations', link: '/operations/README' },
           { text: 'Changelog', link: '/changelog/README' },
           { text: 'GitHub', link: 'https://github.com/galaxous/lagrantic' },
@@ -63,6 +64,14 @@ export default defineConfig({
               text: 'Commands (lagrant)',
               items: [
                 { text: 'All CLI Commands', link: '/commands/README' },
+              ],
+            },
+          ],
+          '/api/': [
+            {
+              text: 'HTTP API',
+              items: [
+                { text: 'API Reference', link: '/api/README' },
               ],
             },
           ],
@@ -96,6 +105,7 @@ export default defineConfig({
         nav: [
           { text: 'Rehber', link: '/tr/guide/getting-started' },
           { text: 'Komutlar', link: '/tr/commands/README' },
+          { text: 'API', link: '/tr/api/README' },
           { text: 'Operasyon', link: '/tr/operations/README' },
           { text: 'Changelog', link: '/changelog/README' },
           { text: 'GitHub', link: 'https://github.com/galaxous/lagrantic' },
@@ -124,6 +134,14 @@ export default defineConfig({
               text: 'Komutlar (lagrant)',
               items: [
                 { text: 'Tüm CLI Komutları', link: '/tr/commands/README' },
+              ],
+            },
+          ],
+          '/tr/api/': [
+            {
+              text: 'HTTP API',
+              items: [
+                { text: 'API Referansı', link: '/tr/api/README' },
               ],
             },
           ],

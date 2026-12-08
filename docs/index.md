@@ -16,11 +16,11 @@ hero:
       text: CLI Komutları
       link: /commands/README
     - theme: alt
-      text: Entegrasyonlar
-      link: /guide/integrations
+      text: Senaryolar
+      link: /guide/scenario-vps-gateway
     - theme: alt
-      text: Yol Haritası
-      link: /ROADMAP
+      text: Operasyon
+      link: /operations/README
 
 features:
   - title: Akıllı Fallback Zinciri

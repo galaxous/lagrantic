@@ -10,12 +10,6 @@
 | `llm` | Yerel model sunucusu (varsayılan Ollama; `llama.cpp`, `vLLM`, `LM Studio` desteklenir). |
 | `client` | Başka node'lara istek ve hook gönderen taraf: `lagrant` CLI, Python SDK, yerel stdio MCP server, IDE hook'ları. |
 
-## Örnek Topoloji (RackNerd + MacBook'lar + Mini PC)
-
-- **RackNerd VPS (2.5 GB RAM, `gateway`-only):** Merkezi veritabanı (`agent_memory.db`), API anahtarları, bütçe kontrolü ve bulut fallback zinciri.
-- **MacBook'lar (`client`):** `lagrant` CLI, Cursor / Claude Code / Codex / Antigravity / Continue üzerinden Tailscale ile gateway'e bağlanır.
-- **Mini PC (16 GB RAM, `llm`-only, TODO):** Yerel modelleri çalıştırır ve gateway'e `lagrant models add ... --api-base` ile bağlanır.
-
 ## Hızlı Kurulum
 
 ```bash

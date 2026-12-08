@@ -1,4 +1,8 @@
-# middle-agentic
+<p align="center">
+  <img src="assets/logo.svg" alt="lagrantic logo" width="96" height="96" />
+</p>
+
+# lagrantic (middle-agentic)
 
 Windows, Linux (Ubuntu/Debian/Raspberry Pi OS/Fedora/RHEL) ve macOS cihazlarını tek komutla **middle-agent node**'larına dönüştüren cross-platform repo. Her cihaz aynı repoyu kurar ve rollerini seçer:
 

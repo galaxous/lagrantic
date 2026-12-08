@@ -27,7 +27,6 @@ export default defineConfig({
       { text: 'Guide', link: '/guide/getting-started' },
       { text: 'Commands', link: '/commands/README' },
       { text: 'Operations', link: '/operations/README' },
-      { text: 'Roadmap', link: '/ROADMAP' },
       { text: 'Changelog', link: '/changelog/README' },
       {
         text: 'GitHub',
@@ -38,18 +37,27 @@ export default defineConfig({
     sidebar: {
       '/guide/': [
         {
-          text: 'Guide',
+          text: 'Genel',
           items: [
-            { text: 'Getting started', link: '/guide/getting-started' },
-            { text: 'IDE, MCP & SDK Integrations', link: '/guide/integrations' },
+            { text: 'Başlangıç', link: '/guide/getting-started' },
+            { text: 'IDE, MCP & SDK Entegrasyonları', link: '/guide/integrations' },
+          ],
+        },
+        {
+          text: 'Senaryolar',
+          items: [
+            { text: '1. Merkezi Cloud VPS Gateway', link: '/guide/scenario-vps-gateway' },
+            { text: '2. Çoklu İstemci Bağlama', link: '/guide/scenario-client-workstations' },
+            { text: '3. Uzak Local LLM Worker', link: '/guide/scenario-local-llm-worker' },
+            { text: '4. Yedekleme & Redundant Mirror', link: '/guide/scenario-backup-recovery' },
           ],
         },
       ],
       '/commands/': [
         {
-          text: 'Commands',
+          text: 'Commands (lagrant)',
           items: [
-            { text: 'CLI Reference (lagrant)', link: '/commands/README' },
+            { text: 'Tüm CLI Komutları', link: '/commands/README' },
           ],
         },
       ],

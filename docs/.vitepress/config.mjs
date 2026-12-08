@@ -41,6 +41,7 @@ export default defineConfig({
           text: 'Guide',
           items: [
             { text: 'Getting started', link: '/guide/getting-started' },
+            { text: 'IDE, MCP & SDK Integrations', link: '/guide/integrations' },
           ],
         },
       ],

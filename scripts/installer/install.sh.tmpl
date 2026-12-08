@@ -43,10 +43,12 @@ ensure_pipx() {
 
 main() {
   ROLE="${MAGENT_ROLE:-client}"
+  UPGRADE=0
   while [ $# -gt 0 ]; do
     case "$1" in
       --role) ROLE="${2:-}"; shift 2 ;;
       --role=*) ROLE="${1#--role=}"; shift ;;
+      --upgrade|-u) UPGRADE=1; shift ;;
       *) die "bilinmeyen seçenek: $1" ;;
     esac
   done
@@ -60,7 +62,7 @@ main() {
   command -v curl >/dev/null 2>&1 || die "curl gerekli"
 
   # The client wizard asks questions, so it needs a terminal even when this script arrived through a pipe.
-  if [ "$ROLE" = "client" ] && [ ! -r /dev/tty ]; then
+  if [ "$ROLE" = "client" ] && [ "$UPGRADE" -eq 0 ] && [ ! -r /dev/tty ]; then
     die "etkileşimli bir terminal gerekli; kurulumdan sonra 'magent client-setup' komutunu elle çalıştırın"
   fi
 
@@ -92,6 +94,8 @@ main() {
     else
       "$MAGENT" gateway-setup </dev/null
     fi
+  elif [ "$UPGRADE" -eq 1 ]; then
+    say "güncellendi: $("$MAGENT" --version) (mevcut adres ve anahtar korundu)"
   else
     "$MAGENT" client-setup </dev/tty
   fi

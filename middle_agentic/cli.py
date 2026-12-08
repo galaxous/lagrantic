@@ -452,6 +452,43 @@ def cmd_rules(args: argparse.Namespace) -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------- telegram
+def cmd_telegram(args: argparse.Namespace) -> int:
+    import asyncio
+    from middle_agentic import telegram_bot as tg
+
+    try:
+        if args.action == "setup":
+            token = args.token or input("Telegram Bot Token: ").strip()
+            allowed = args.allowed_users or input("Allowed Telegram User IDs (comma-separated): ").strip()
+            gw_key = args.gateway_key or ""
+            path = tg.save_telegram_env(
+                bot_token=token,
+                allowed_users=allowed,
+                gateway_url=args.url,
+                gateway_api_key=gw_key,
+                model=args.model,
+            )
+            print(f"saved {path} (chmod 600)")
+            return 0
+        if args.action == "run":
+            cfg = tg.load_telegram_config()
+            asyncio.run(tg.run_bot(cfg))
+            return 0
+        if args.action == "install":
+            print(tg.install_service())
+            return 0
+        if args.action == "uninstall":
+            print(tg.uninstall_service())
+            return 0
+        if args.action == "status":
+            subprocess.run(["systemctl", "--user", "status", tg.SERVICE_NAME, "--no-pager"], check=False)
+            return 0
+    except tg.TelegramBotError as exc:
+        return _fail(str(exc))
+    return 0
+
+
 # ---------------------------------------------------------------------------- backup
 def cmd_backup(args: argparse.Namespace) -> int:
     from middle_agentic import backup as backup_mod
@@ -1036,6 +1073,15 @@ def build_parser() -> argparse.ArgumentParser:
     backup_cmd.add_argument("--yes", action="store_true", help="restore: actually overwrite the live database")
     backup_cmd.add_argument("--json", action="store_true")
     backup_cmd.set_defaults(func=cmd_backup)
+
+    tg_cmd = sub.add_parser("telegram", help="Hermes Telegram bot backed by the lagrantic gateway")
+    tg_cmd.add_argument("action", choices=["setup", "run", "install", "uninstall", "status"])
+    tg_cmd.add_argument("--token", help="setup: Telegram bot token")
+    tg_cmd.add_argument("--allowed-users", help="setup: comma-separated Telegram user/chat IDs")
+    tg_cmd.add_argument("--url", default="http://127.0.0.1:8000", help="setup: gateway URL (default http://127.0.0.1:8000)")
+    tg_cmd.add_argument("--gateway-key", help="setup: scoped gateway API key")
+    tg_cmd.add_argument("--model", default="auto", help="setup: model/tier/profile (default auto)")
+    tg_cmd.set_defaults(func=cmd_telegram)
 
     token = sub.add_parser("token", help="store and read API tokens in the macOS Keychain")
     token.add_argument("action", choices=["set", "get", "delete", "list", "env", "install-shell", "login-env", "login-env-remove"])

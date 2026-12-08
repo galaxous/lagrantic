@@ -196,7 +196,7 @@ async def run_bot(cfg: TelegramConfig) -> None:
             try:
                 resp = await tg_client.get(
                     f"{TELEGRAM_API}/bot{cfg.bot_token}/getUpdates",
-                    params={"offset": offset, "timeout": cfg.poll_timeout, "allowed_updates": ["message"]},
+                    params={"offset": offset, "timeout": cfg.poll_timeout},
                 )
                 data = resp.json()
                 if not data.get("ok"):

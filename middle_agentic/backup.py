@@ -312,3 +312,44 @@ def uninstall_backup_schedule() -> str:
         (unit_dir / f"{TIMER_NAME}{ext}").unlink(missing_ok=True)
     subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
     return f"systemd timer removed ({TIMER_NAME}.timer)"
+
+
+def schedule_status(dest_dir: Path | None = None) -> dict[str, Any]:
+    """Return backup timer state (Linux systemd --user) and latest snapshot summary."""
+    backups = list_backups(dest_dir)
+    info: dict[str, Any] = {
+        "platform": platform.system(),
+        "timer_supported": platform.system() == "Linux",
+        "enabled": None,
+        "active": None,
+        "next_trigger": None,
+        "last_trigger": None,
+        "backup_count": len(backups),
+        "latest_backup": backups[0] if backups else None,
+    }
+    if platform.system() != "Linux":
+        return info
+
+    enabled = subprocess.run(
+        ["systemctl", "--user", "is-enabled", f"{TIMER_NAME}.timer"],
+        capture_output=True, text=True,
+    )
+    active = subprocess.run(
+        ["systemctl", "--user", "is-active", f"{TIMER_NAME}.timer"],
+        capture_output=True, text=True,
+    )
+    show = subprocess.run(
+        ["systemctl", "--user", "show", f"{TIMER_NAME}.timer",
+         "--property=NextElapseUSecRealtime,LastTriggerUSec"],
+        capture_output=True, text=True,
+    )
+    props: dict[str, str] = {}
+    for line in show.stdout.splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            props[k.strip()] = v.strip()
+    info["enabled"] = enabled.stdout.strip() or "unknown"
+    info["active"] = active.stdout.strip() or "unknown"
+    info["next_trigger"] = props.get("NextElapseUSecRealtime") or None
+    info["last_trigger"] = props.get("LastTriggerUSec") or None
+    return info

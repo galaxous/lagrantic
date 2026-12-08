@@ -566,6 +566,23 @@ def cmd_backup(args: argparse.Namespace) -> int:
         if args.action == "unschedule":
             print(backup_mod.uninstall_backup_schedule())
             return 0
+        if args.action == "status":
+            st = backup_mod.schedule_status(dest_dir if args.dir else None)
+            if args.json:
+                _print_json(st)
+                return 0
+            if st["timer_supported"]:
+                print(f"timer   : {st['enabled']} / {st['active']}")
+                print(f"next    : {st['next_trigger'] or '-'}")
+                print(f"last    : {st['last_trigger'] or 'never'}")
+            else:
+                print(f"timer   : not supported on {st['platform']}")
+            latest = st["latest_backup"]
+            if latest:
+                print(f"backups : {st['backup_count']} (latest: {latest['name']}, {latest['size_bytes']} bytes, {latest['modified']})")
+            else:
+                print("backups : 0")
+            return 0
     except backup_mod.BackupError as exc:
         return _fail(str(exc))
     return 0
@@ -1066,7 +1083,7 @@ def build_parser() -> argparse.ArgumentParser:
     memory_cmd.set_defaults(func=cmd_memory)
 
     backup_cmd = sub.add_parser("backup", help="online SQLite backups, verification, restore and redundant mirrors (run on the gateway)")
-    backup_cmd.add_argument("action", choices=["create", "list", "verify", "restore", "schedule", "unschedule"])
+    backup_cmd.add_argument("action", choices=["create", "list", "verify", "restore", "schedule", "unschedule", "status"])
     backup_cmd.add_argument("file", nargs="?", help="verify/restore: path to backup file (verify defaults to latest)")
     backup_cmd.add_argument("--dir", help="backup directory (default: ~/.config/middle-agentic/backups)")
     backup_cmd.add_argument("--keep", type=int, default=14, help="create/schedule: number of backups to retain (default 14)")

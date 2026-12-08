@@ -1,16 +1,16 @@
-# Operasyon: Gateway, Yedekleme ve Güvenlik
+# Operations: Gateway, Backups & Security
 
-## Merkezi Gateway (RackNerd VPS)
+## Central Gateway (Cloud VPS)
 - `roles: [gateway]`, `gateway.host: 0.0.0.0`, `port: 8000`
-- `systemd --user` servisi (`magent-gateway.service`) + `loginctl enable-linger`
-- UFW ile `:8000` yalnızca `tailscale0` arayüzüne açık.
+- `systemd --user` service (`magent-gateway.service`) + `loginctl enable-linger`
+- UFW firewall allowing port `8000` only on `tailscale0`.
 
-## Anahtarlar ve Kapsamlar (`lagrant key`)
+## Scoped API Keys (`lagrant key`)
 ```bash
-lagrant key create macbook-m4 --scopes memory:read,memory:write,models,admin
+lagrant key create workstation-1 --scopes memory:read,memory:write,models,admin
 lagrant key list
-lagrant key revoke <ad>
+lagrant key revoke <name>
 ```
 
-## Redundant Yedekleme
-`lagrant backup create` çalışan gateway üzerinde `sqlite3.Connection.backup()` ile WAL uyumlu snapshot alır, `PRAGMA integrity_check` ile doğrular, gzip sıkıştırır ve `.sha256` üretir. `--mirror` ile yerel veya SSH/scp hedeflerine kopyalanabilir.
+## Redundant Backups
+`lagrant backup create` uses `sqlite3.Connection.backup()` for WAL-safe online snapshots, verifies with `PRAGMA integrity_check`, compresses with gzip, writes `.sha256`, and replicates to `--mirror` targets (local paths or SSH/scp hosts).

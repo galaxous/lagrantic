@@ -3,32 +3,32 @@ layout: home
 
 hero:
   name: lagrantic
-  text: Kişisel Agentic Network Gateway
-  tagline: Tailscale üzerinde merkezi LLM fallback zinciri, ortak graph hafıza, bütçe kontrolü, CLI (lagrant), SDK ve MCP sunucusu.
+  text: Personal Agentic Network Gateway
+  tagline: Centralized LLM fallback chain, shared graph memory, budget controls, CLI (lagrant), SDK, and MCP server over Tailscale.
   image:
     src: /logo.svg
     alt: lagrantic logo
   actions:
     - theme: brand
-      text: Başlangıç
+      text: Get Started
       link: /guide/getting-started
     - theme: alt
-      text: CLI Komutları
+      text: CLI Commands
       link: /commands/README
     - theme: alt
-      text: Senaryolar
+      text: Scenarios
       link: /guide/scenario-vps-gateway
     - theme: alt
-      text: Operasyon
+      text: Operations
       link: /operations/README
 
 features:
-  - title: Akıllı Fallback Zinciri
-    details: Ücretsiz bulut (Gemini, OpenRouter), yerel LLM (Ollama, vLLM, llama.cpp) ve ücretli modelleri sırayla dener; cooldown, cap ve eşzamanlılık sınırlarını yönetir.
-  - title: Ortak Graph Hafıza
-    details: SQLite WAL + FTS5/BM25 ile kararları ve gerçekleri tüm IDE ve agent araçları (Cursor, Claude Code, Codex, Antigravity, Continue) arasında paylaşır.
-  - title: Bütçe & Güvenlik
-    details: İstemci başına kapsamlı Bearer anahtarları, günlük USD bütçesi, tahmini maliyet rezervasyonu ve OS Keychain/DPAPI secret deposu.
-  - title: Redundant Yedekleme
-    details: Çalışan gateway üzerinde WAL uyumlu online SQLite snapshot, integrity_check doğrulaması, rotasyon ve uzak/yerel mirror kopyalama.
+  - title: Smart Fallback Chain
+    details: Tries free cloud tiers (Gemini, OpenRouter), local LLMs (Ollama, vLLM, llama.cpp), and paid tiers in order—managing cooldowns, daily caps, and concurrency limits.
+  - title: Shared Graph Memory
+    details: SQLite WAL + FTS5/BM25 shares decisions and facts across all IDE and agent tools (Cursor, Claude Code, Codex, Antigravity, Continue).
+  - title: Budget & Security
+    details: Scoped per-client Bearer keys, daily USD budgets, estimated in-flight cost reservation, and OS Keychain/DPAPI secret storage.
+  - title: Redundant Backups
+    details: WAL-safe online SQLite snapshots on a running gateway, integrity_check verification, rotation, and local/remote mirror replication.
 ---

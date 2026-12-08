@@ -1,14 +1,14 @@
-# IDE, Agent ve SDK Entegrasyonları
+# IDE, Agent, and SDK Integrations
 
-`lagrantic`, tüm geliştirme araçlarınızın aynı proje hafızasını ve model zincirini paylaşmasını sağlar.
+`lagrantic` lets all your development tools share the same project memory and model fallback chain.
 
-## Tek Komutla Kurulum (`lagrant integrate`)
+## One-Command Setup (`lagrant integrate`)
 
 ```bash
 lagrant integrate all --url http://<gateway-tailscale-ip>:8000
 ```
 
-| Araç | Hook | MCP | Proje Kuralı (`lagrant rules install`) |
+| Tool | Hook | MCP | Project Rule (`lagrant rules install`) |
 | --- | --- | --- | --- |
 | **Cursor** | `~/.cursor/hooks.json` | `~/.cursor/mcp.json` | `.cursor/rules/memory.mdc` |
 | **Claude Code** | `~/.claude/settings.json` | `~/.claude.json` | `CLAUDE.md` |
@@ -16,39 +16,39 @@ lagrant integrate all --url http://<gateway-tailscale-ip>:8000
 | **Antigravity** | `~/.gemini/config/hooks.json` | `~/.gemini/config/mcp_config.json` | `AGENTS.md` |
 | **Continue** | — | `.continue/mcpServers/middle-agentic.yaml` | `.continue/rules/middle-agentic-memory.md` |
 
-## Gateway HTTP MCP Endpoint'i (`/mcp/`)
+## Gateway HTTP MCP Endpoint (`/mcp/`)
 
-İstemcide yerel Python kurulumuna gerek kalmadan doğrudan gateway'in MCP sunucusunu kullanabilirsiniz:
+Use the gateway's MCP server directly without installing Python locally on the client:
 
 ```text
 URL:     http://<gateway-tailscale-ip>:8000/mcp/
-Header:  Authorization: Bearer <lagrant key create ile üretilen anahtar>
+Header:  Authorization: Bearer <key created via lagrant key create>
 ```
 
-Sunulan araçlar: `ask`, `memory_search`, `memory_record`, `list_nodes`.
+Exposed tools: `ask`, `memory_search`, `memory_record`, `list_nodes`.
 
 ## Python SDK
 
 ```python
 from middle_agentic.client import MiddleAgentClient
 
-with MiddleAgentClient(node="racknerd-gateway", session_id="research") as client:
-    result = client.ask("Fallback zinciri nedir?", model="auto")
+with MiddleAgentClient(node="central-gateway", session_id="research") as client:
+    result = client.ask("What is the fallback chain?", model="auto")
     print(result.text, result.tier_name, result.model)
 
-    client.record_event("Release her salı çıkar", role="fact")
-    print(client.context("release günü")["context"])
+    client.record_event("Releases ship every Tuesday", role="fact")
+    print(client.context("release day")["context"])
 ```
 
-## OpenAI Uyumlu Kullanım
+## OpenAI-Compatible API
 
 ```python
 from openai import OpenAI
 
-client = OpenAI(base_url="http://<gateway-tailscale-ip>:8000/v1", api_key="<anahtar>")
+client = OpenAI(base_url="http://<gateway-tailscale-ip>:8000/v1", api_key="<key>")
 reply = client.chat.completions.create(
     model="auto",
-    messages=[{"role": "user", "content": "Selam"}],
-    extra_headers={"X-Session-Id": "macbook-m4"},
+    messages=[{"role": "user", "content": "Hello"}],
+    extra_headers={"X-Session-Id": "workstation-1"},
 )
 ```

@@ -1,16 +1,16 @@
-# Senaryo 3: Uzak Local LLM Worker Ekleme
+# Scenario 3: Adding a Remote Local LLM Worker
 
-Gateway'den ayrı, güçlü GPU/RAM'e sahip bir makineyi (`llm` worker) Tailscale üzerinden merkezi gateway zincirine dinamik olarak ekleme adımları.
+Attach a separate machine with GPU/RAM (`llm` worker) to the central gateway's fallback chain over Tailscale without restarting the gateway.
 
-## 1. Worker Makinede Yerel Model Sunucusu
+## 1. Start Local Model Server on the Worker
 
-Worker makinede Ollama'yı Tailscale arayüzünden erişilebilir şekilde başlatın ve modeli indirin:
+Start Ollama on the worker machine bound to its Tailscale interface and pull a model:
 
 ```bash
 ollama pull qwen2.5:14b
 ```
 
-## 2. Gateway Zincirine Dinamik Ekleme (Yeniden Başlatmadan)
+## 2. Add the Worker Dynamically to the Gateway Chain
 
 ```bash
 lagrant models add worker-qwen \
@@ -21,7 +21,7 @@ lagrant models add worker-qwen \
   --concurrency 2
 ```
 
-## 3. Test ve Sıralama
+## 3. Test & Reorder
 
 ```bash
 lagrant models test worker-qwen

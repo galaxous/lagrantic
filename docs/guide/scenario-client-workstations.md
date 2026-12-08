@@ -1,31 +1,31 @@
-# Senaryo 2: Birden Fazla İstemci Cihazını Bağlama
+# Scenario 2: Connecting Multiple Client Workstations
 
-Birden fazla geliştirme makinesini (macOS / Linux / Windows) merkezi gateway'e `client` olarak bağlayıp tüm IDE/agent araçlarında ortak hafıza kullanma adımları.
+Connect multiple development machines (macOS / Linux / Windows) as `client` nodes to the central gateway and share memory across all IDE/agent tools.
 
-## 1. Gateway Üzerinde İstemci Anahtarı Üretme
+## 1. Create Scoped Client Keys on the Gateway
 
 ```bash
-# Tam yetkili (admin dahil) istemci anahtarı:
+# Full-access client key (including admin):
 lagrant key create workstation-1 --scopes memory:read,memory:write,models,admin
 
-# Yalnızca hafıza ve model erişimi olan istemci anahtarı:
+# Standard client key (memory + models only):
 lagrant key create workstation-2 --scopes memory:read,memory:write,models
 ```
 
-## 2. İstemci Makinede Bağlantı
+## 2. Connect the Client Machine
 
 ```bash
 lagrant client-setup --url http://<gateway-tailscale-ip>:8000
 ```
 
-## 3. IDE ve Agent Entegrasyonları
+## 3. Install IDE & Agent Integrations
 
 ```bash
 lagrant integrate all --url http://<gateway-tailscale-ip>:8000
-cd /proje/dizini && lagrant rules install
+cd /path/to/project && lagrant rules install
 ```
 
-## 4. Doğrulama
+## 4. Verify
 
 ```bash
 lagrant nodes

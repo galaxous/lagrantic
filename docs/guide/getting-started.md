@@ -1,21 +1,21 @@
-# Başlangıç (`lagrantic`)
+# Getting Started (`lagrantic`)
 
-**lagrantic** (`lagrant` CLI, `magent` alias'ı desteklenir), macOS, Linux/Raspberry Pi ve Windows cihazlarını **Tailscale** ağı üzerinde birbirine bağlayarak tek bir **merkezi LLM gateway + ortak graph hafıza + agent köprüsü** haline getiren sistemdir.
+**lagrantic** (`lagrant` CLI, with `magent` supported as an alias) connects macOS, Linux/Raspberry Pi, and Windows devices over **Tailscale** into a unified **central LLM gateway, shared graph memory, and agent bridge**.
 
-## Roller
+## Node Roles
 
-| Rol | Ne yapar |
+| Role | Responsibility |
 | --- | --- |
-| `gateway` | OpenAI uyumlu `/v1/chat/completions`, fallback zinciri, bütçe/kota yönetimi, SQLite graph memory, hook API'leri ve HTTP MCP (`/mcp/`). Arka plan servisi olarak çalışır. |
-| `llm` | Yerel model sunucusu (varsayılan Ollama; `llama.cpp`, `vLLM`, `LM Studio` desteklenir). |
-| `client` | Başka node'lara istek ve hook gönderen taraf: `lagrant` CLI, Python SDK, yerel stdio MCP server, IDE hook'ları. |
+| `gateway` | OpenAI-compatible `/v1/chat/completions`, fallback chain, budget/quota enforcement, SQLite graph memory, hook APIs, and HTTP MCP (`/mcp/`). Runs as a background service. |
+| `llm` | Local model server (Ollama by default; `llama.cpp`, `vLLM`, and `LM Studio` supported). |
+| `client` | Sends prompts and hooks to other nodes: `lagrant` CLI, Python SDK, local stdio MCP server, and IDE hooks. |
 
-## Hızlı Kurulum
+## Quick Install
 
 ```bash
-# Gateway kurulumu (Linux / macOS)
+# Gateway install (Linux / macOS)
 curl -fsSL https://github.com/galaxous/lagrantic/releases/latest/download/install.sh | sh -s -- --role gateway
 
-# İstemci kurulumu
+# Client install
 curl -fsSL https://github.com/galaxous/lagrantic/releases/latest/download/install.sh | sh
 ```

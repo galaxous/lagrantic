@@ -14,8 +14,8 @@
 
 ```bash
 # Gateway kurulumu (Linux / macOS)
-curl -fsSL https://github.com/galaxous/middle-agentic/releases/latest/download/install.sh | sh -s -- --role gateway
+curl -fsSL https://github.com/galaxous/lagrantic/releases/latest/download/install.sh | sh -s -- --role gateway
 
 # İstemci kurulumu
-curl -fsSL https://github.com/galaxous/middle-agentic/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/galaxous/lagrantic/releases/latest/download/install.sh | sh
 ```

@@ -20,7 +20,7 @@ sudo ufw deny 8000/tcp
 ## 3. `lagrantic` Kurulumu ve Gateway Yapılandırması
 
 ```bash
-curl -fsSL https://github.com/galaxous/middle-agentic/releases/latest/download/install.sh | sh -s -- --role gateway
+curl -fsSL https://github.com/galaxous/lagrantic/releases/latest/download/install.sh | sh -s -- --role gateway
 lagrant setup --name central-gateway --roles gateway --host 0.0.0.0 --no-pull
 sudo loginctl enable-linger "$USER"
 systemctl --user restart magent-gateway

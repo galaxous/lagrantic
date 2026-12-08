@@ -1,9 +1,8 @@
 import { defineConfig } from 'vitepress'
 
-// GitHub Pages project site: https://galaxous.github.io/middle-agentic/
-// (Switch to '/lagrantic/' once the GitHub repository is renamed to lagrantic.)
+// GitHub Pages project site: https://galaxous.github.io/lagrantic/
 // Override locally: VITEPRESS_BASE=/ npm run docs:dev
-const base = process.env.VITEPRESS_BASE || '/middle-agentic/'
+const base = process.env.VITEPRESS_BASE || '/lagrantic/'
 
 export default defineConfig({
   title: 'lagrantic',
@@ -30,7 +29,7 @@ export default defineConfig({
       { text: 'Changelog', link: '/changelog/README' },
       {
         text: 'GitHub',
-        link: 'https://github.com/galaxous/middle-agentic',
+        link: 'https://github.com/galaxous/lagrantic',
       },
     ],
 
@@ -83,7 +82,7 @@ export default defineConfig({
     },
 
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/galaxous/middle-agentic' },
+      { icon: 'github', link: 'https://github.com/galaxous/lagrantic' },
     ],
   },
 })

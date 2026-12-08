@@ -27,12 +27,12 @@ def main() -> int:
     version = re.search(r'__version__ = "([^"]+)"', (ROOT / "middle_agentic" / "__init__.py").read_text()).group(1)
     dist = ROOT / "dist"
     dist.mkdir(exist_ok=True)
-    for stale in dist.glob("middle_agentic-*.whl"):  # an older wheel must never end up in this release
+    for stale in dist.glob("*.whl"):  # an older wheel must never end up in this release
         stale.unlink()
     # Run from outside the repo: a local build/ directory would shadow the `build` module.
     subprocess.run([sys.executable, "-m", "build", "--wheel", "--outdir", str(dist), str(ROOT)], check=True,
                    cwd=tempfile.gettempdir())
-    wheel = next(dist.glob(f"middle_agentic-{version}-*.whl"))
+    wheel = next(dist.glob(f"lagrantic-{version}-*.whl"))
     digest = hashlib.sha256(wheel.read_bytes()).hexdigest()
     for template, name in (("install.sh.tmpl", "install.sh"), ("install.ps1.tmpl", "install.ps1")):
         text = render((TEMPLATES / template).read_text(encoding="utf-8"), version, wheel.name, digest)

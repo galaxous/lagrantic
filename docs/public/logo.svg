@@ -1,35 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
   <defs>
-    <radialGradient id="lagrantic-glow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#818CF8" stop-opacity="0.45"/>
-      <stop offset="65%" stop-color="#6366F1" stop-opacity="0.12"/>
-      <stop offset="100%" stop-color="#4F46E5" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="lagrantic-orbit" x1="16" y1="16" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+    <linearGradient id="lagrantic-arc-a" x1="14" y1="22" x2="114" y2="106" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#38BDF8"/>
       <stop offset="50%" stop-color="#818CF8"/>
       <stop offset="100%" stop-color="#C084FC"/>
     </linearGradient>
-    <linearGradient id="lagrantic-core" x1="48" y1="48" x2="80" y2="80" gradientUnits="userSpaceOnUse">
+    <linearGradient id="lagrantic-arc-b" x1="112" y1="24" x2="18" y2="104" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#60A5FA"/>
-      <stop offset="100%" stop-color="#8B5CF6"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+    <linearGradient id="lagrantic-core" x1="50" y1="50" x2="78" y2="78" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#7C3AED"/>
     </linearGradient>
   </defs>
 
-  <!-- Subtle orbital glow -->
-  <circle cx="64" cy="64" r="56" fill="url(#lagrantic-glow)"/>
+  <!-- Abstract broken orbital arcs -->
+  <path d="M 22 48 A 48 22 -28 0 1 106 42" stroke="url(#lagrantic-arc-a)" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M 106 80 A 48 22 -28 0 1 22 86" stroke="url(#lagrantic-arc-a)" stroke-width="2.5" stroke-linecap="round" stroke-opacity="0.65"/>
 
-  <!-- Three tilted equilibrium orbits -->
-  <ellipse cx="64" cy="64" rx="46" ry="18" transform="rotate(-30 64 64)" stroke="url(#lagrantic-orbit)" stroke-width="2.5" stroke-opacity="0.85"/>
-  <ellipse cx="64" cy="64" rx="46" ry="18" transform="rotate(30 64 64)" stroke="url(#lagrantic-orbit)" stroke-width="2.5" stroke-opacity="0.7"/>
-  <ellipse cx="64" cy="64" rx="46" ry="18" transform="rotate(90 64 64)" stroke="url(#lagrantic-orbit)" stroke-width="2.5" stroke-opacity="0.55"/>
+  <path d="M 32 28 A 50 20 34 0 1 108 82" stroke="url(#lagrantic-arc-b)" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.8"/>
+  <path d="M 96 100 A 50 20 34 0 1 20 46" stroke="url(#lagrantic-arc-b)" stroke-width="2.2" stroke-linecap="round" stroke-opacity="0.45"/>
 
-  <!-- 3 Lagrange equilibrium nodes: Client, Cloud, Local LLM -->
-  <circle cx="64" cy="18" r="6" fill="#38BDF8"/>
-  <circle cx="24.2" cy="87" r="6" fill="#A78BFA"/>
-  <circle cx="103.8" cy="87" r="6" fill="#C084FC"/>
+  <path d="M 64 14 A 18 50 0 0 1 78 96" stroke="url(#lagrantic-arc-a)" stroke-width="2" stroke-linecap="round" stroke-opacity="0.55"/>
 
-  <!-- Central Gateway Hub -->
-  <circle cx="64" cy="64" r="14" fill="url(#lagrantic-core)"/>
-  <circle cx="64" cy="64" r="6" fill="#F8FAFC"/>
+  <!-- Multiple abstract electron nodes -->
+  <circle cx="24" cy="46" r="4.5" fill="#38BDF8"/>
+  <circle cx="105" cy="43" r="3.5" fill="#818CF8"/>
+  <circle cx="104" cy="82" r="5" fill="#C084FC"/>
+  <circle cx="25" cy="86" r="3" fill="#60A5FA"/>
+  <circle cx="64" cy="15" r="4" fill="#38BDF8"/>
+  <circle cx="77" cy="98" r="3.5" fill="#A855F7"/>
+  <circle cx="44" cy="26" r="2.5" fill="#93C5FD"/>
+
+  <!-- Abstract central core -->
+  <circle cx="64" cy="64" r="13" fill="url(#lagrantic-core)"/>
+  <circle cx="64" cy="64" r="5" fill="#F8FAFC"/>
 </svg>

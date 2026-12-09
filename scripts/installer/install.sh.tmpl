@@ -87,6 +87,13 @@ main() {
   BIN_DIR="$("$PIPX" environment --value PIPX_BIN_DIR </dev/null 2>/dev/null || echo "$HOME/.local/bin")"
   MAGENT="$BIN_DIR/magent"
   [ -x "$MAGENT" ] || die "magent kurulamadı ($MAGENT bulunamadı)"
+  for sys_bin in /opt/homebrew/bin /usr/local/bin; do
+    if [ -d "$sys_bin" ] && [ -w "$sys_bin" ]; then
+      ln -sf "$BIN_DIR/magent" "$sys_bin/magent" 2>/dev/null || true
+      [ -x "$BIN_DIR/lagrant" ] && ln -sf "$BIN_DIR/lagrant" "$sys_bin/lagrant" 2>/dev/null || true
+      break
+    fi
+  done
 
   if [ "$ROLE" = "gateway" ]; then
     if [ -n "${MAGENT_DATA_DIR:-}" ]; then

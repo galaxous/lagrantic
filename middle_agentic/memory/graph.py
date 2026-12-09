@@ -60,6 +60,19 @@ CREATE TABLE IF NOT EXISTS edges (
     PRIMARY KEY (src_id, dst_id, relation)
 );
 CREATE INDEX IF NOT EXISTS idx_edges_dst ON edges (dst_id);
+
+CREATE TABLE IF NOT EXISTS memory_metrics (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts             REAL NOT NULL,
+    day            TEXT NOT NULL,
+    source         TEXT NOT NULL,
+    session_id     TEXT NOT NULL,
+    nodes_returned INTEGER NOT NULL DEFAULT 0,
+    context_chars  INTEGER NOT NULL DEFAULT 0,
+    est_tokens     INTEGER NOT NULL DEFAULT 0,
+    hit            INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_memory_metrics_day_source ON memory_metrics (day, source);
 """
 
 # A standalone FTS table keyed by node id (not rowid): rowids of a TEXT-keyed table may change on VACUUM.
@@ -497,3 +510,49 @@ class GraphMemory:
 
     async def stats(self) -> dict[str, int]:
         return await asyncio.to_thread(self._stats_sync)
+
+    def _record_context_metric_sync(
+        self, source: str, session_id: str, nodes_returned: int, context_chars: int
+    ) -> None:
+        now = time.time()
+        day = time.strftime("%Y-%m-%d", time.localtime(now))
+        est_tokens = (context_chars + 3) // 4 if context_chars > 0 else 0
+        hit = 1 if nodes_returned > 0 and context_chars > 0 else 0
+        with closing(self._connect()) as connection, connection:
+            connection.execute(
+                """INSERT INTO memory_metrics (ts, day, source, session_id, nodes_returned, context_chars, est_tokens, hit)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (now, day, source, session_id, nodes_returned, context_chars, est_tokens, hit),
+            )
+
+    async def record_context_metric(
+        self, source: str, session_id: str, nodes_returned: int, context_chars: int
+    ) -> None:
+        try:
+            await asyncio.to_thread(
+                self._record_context_metric_sync, source, session_id, nodes_returned, context_chars
+            )
+        except sqlite3.Error:  # pragma: no cover - metrics must never break requests
+            pass
+
+    def _context_stats_sync(self, days: int) -> list[dict[str, Any]]:
+        since = time.strftime("%Y-%m-%d", time.localtime(time.time() - (days - 1) * 86400))
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                """SELECT source,
+                          COUNT(*) AS queries,
+                          SUM(hit) AS hits,
+                          ROUND(100.0 * SUM(hit) / COUNT(*), 1) AS hit_rate_pct,
+                          ROUND(AVG(nodes_returned), 1) AS avg_nodes,
+                          SUM(est_tokens) AS total_est_tokens,
+                          ROUND(AVG(est_tokens), 1) AS avg_est_tokens
+                   FROM memory_metrics
+                   WHERE day >= ?
+                   GROUP BY source
+                   ORDER BY queries DESC""",
+                (since,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    async def context_stats(self, days: int = 7) -> list[dict[str, Any]]:
+        return await asyncio.to_thread(self._context_stats_sync, days)

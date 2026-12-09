@@ -78,6 +78,7 @@ async def pre_hook(state: GatewayState, session_id: str, messages: list[dict[str
         logger.exception("pre-hook: memory lookup failed, continuing without context")
         return messages
     context = format_context(rows, state.settings.memory.snippet_chars)
+    await state.memory.record_context_metric("chat", session_id, len(rows), len(context))
     if not context:
         return messages
 

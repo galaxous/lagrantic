@@ -108,6 +108,15 @@ async def usage(
     return {"by": by, "days": days, "data": state.usage.summary(by, days)}
 
 
+@router.get("/memory/stats")
+async def memory_stats(
+    request: Request,
+    days: int = Query(default=7, ge=1, le=366),
+) -> dict[str, Any]:
+    state = get_state(request)
+    return {"days": days, "data": await state.memory.context_stats(days)}
+
+
 @router.get("/budget")
 async def budget(request: Request, key: str | None = Query(default=None)) -> dict[str, Any]:
     """Gateway-wide budget, or one key's budget and spend when ?key=NAME is given."""

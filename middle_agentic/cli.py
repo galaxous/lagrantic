@@ -317,6 +317,27 @@ def cmd_key(args: argparse.Namespace) -> int:
 
 
 def cmd_memory(args: argparse.Namespace) -> int:
+    if args.action == "stats":
+        def run() -> int:
+            with _client(args) as client:
+                rows = client.memory_stats(days=args.days)
+            if args.json:
+                _print_json(rows)
+                return 0
+            if not rows:
+                print(f"no memory context metrics in the last {args.days} day(s)")
+                return 0
+            print(f"{'SOURCE':<14} {'QUERIES':>8} {'HITS':>6} {'HIT %':>7} {'AVG NODES':>10} {'EST TOKENS':>11} {'AVG TOKENS':>11}")
+            for row in rows:
+                print(
+                    f"{str(row.get('source', '-')):<14} {row.get('queries', 0):>8} {row.get('hits', 0):>6} "
+                    f"{float(row.get('hit_rate_pct', 0.0)):>6.1f}% {float(row.get('avg_nodes', 0.0)):>10.1f} "
+                    f"{int(row.get('total_est_tokens', 0)):>11} {float(row.get('avg_est_tokens', 0.0)):>11.1f}"
+                )
+            return 0
+
+        return _run_client_command(run)
+
     from middle_agentic.memory.graph import GraphMemory
 
     settings = load_settings()
@@ -1074,9 +1095,11 @@ def build_parser() -> argparse.ArgumentParser:
     key.add_argument("--yes", action="store_true", help="audit-purge: really delete (default is a dry run)")
     key.set_defaults(func=cmd_key)
 
-    memory_cmd = sub.add_parser("memory", help="soft-deleted memory: inspect and purge (run on the gateway)")
-    memory_cmd.add_argument("action", choices=["deleted", "purge"])
-    memory_cmd.add_argument("--session", help="deleted: only this session")
+    memory_cmd = sub.add_parser("memory", help="memory stats (via gateway) and soft-deleted memory inspect/purge (on gateway)")
+    memory_cmd.add_argument("action", choices=["stats", "deleted", "purge"])
+    add_target(memory_cmd)
+    memory_cmd.add_argument("--days", type=int, default=7, help="stats: look back this many days (default 7)")
+    memory_cmd.add_argument("--json", action="store_true")
     memory_cmd.add_argument("--limit", type=int, default=100, help="deleted: rows to show")
     memory_cmd.add_argument("--older-than-days", type=float, help="purge: delete soft-deleted rows older than this")
     memory_cmd.add_argument("--yes", action="store_true", help="purge: really delete (default is a dry run)")

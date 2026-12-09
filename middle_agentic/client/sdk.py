@@ -116,6 +116,9 @@ class MiddleAgentClient:
     def usage(self, by: str = "tier", days: int = 1) -> list[dict[str, Any]]:
         return self._request("GET", "/admin/usage", params={"by": by, "days": days}).json()["data"]
 
+    def memory_stats(self, days: int = 7) -> list[dict[str, Any]]:
+        return self._request("GET", "/admin/memory/stats", params={"days": days}).json()["data"]
+
     def budget(self, key: str | None = None) -> dict[str, Any]:
         params = {"key": key} if key else None
         return self._request("GET", "/admin/budget", params=params).json()

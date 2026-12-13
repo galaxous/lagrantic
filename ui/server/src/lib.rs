@@ -214,11 +214,12 @@ async fn proxy(
 async fn static_files(uri: Uri) -> Response {
     let p = uri.path().trim_start_matches('/');
     let p = if p.is_empty() { "index.html" } else { p };
-    match Assets::get(p).or_else(|| Assets::get("index.html")) {
-        Some(file) => {
-            let mime = mime_guess::from_path(p).first_or_text_plain();
-            ([(header::CONTENT_TYPE, mime.as_ref().to_string())], file.data.into_owned()).into_response()
-        }
+    if let Some(file) = Assets::get(p) {
+        let mime = mime_guess::from_path(p).first_or_text_plain();
+        return ([(header::CONTENT_TYPE, mime.as_ref().to_string())], file.data.into_owned()).into_response();
+    }
+    match Assets::get("index.html") {
+        Some(file) => ([(header::CONTENT_TYPE, "text/html; charset=utf-8".to_string())], file.data.into_owned()).into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
     }
 }

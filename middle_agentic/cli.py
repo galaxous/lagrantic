@@ -409,6 +409,47 @@ def cmd_gateway_setup(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_ui_domain(args: argparse.Namespace) -> int:
+    """Configure an nginx reverse proxy for lagrantic-ui on a domain (Tailscale-only by default)."""
+    import os
+    import subprocess
+    from pathlib import Path
+
+    domain = args.domain.strip()
+    listen = "80" if args.public else f"{args.tailscale_ip}:80"
+    upstream = f"http://{'127.0.0.1' if args.public else args.tailscale_ip}:{args.port}"
+    conf = (
+        f"server {{\n"
+        f"    listen {listen};\n"
+        f"    server_name {domain};\n\n"
+        f"    location / {{\n"
+        f"        proxy_pass {upstream};\n"
+        f"        proxy_set_header Host $host;\n"
+        f"        proxy_set_header X-Real-IP $remote_addr;\n"
+        f"        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n"
+        f"        proxy_set_header X-Forwarded-Proto $scheme;\n"
+        f"    }}\n"
+        f"}}\n"
+    )
+    avail = Path(f"/etc/nginx/sites-available/{domain}")
+    enabled = Path(f"/etc/nginx/sites-enabled/{domain}")
+    if os.geteuid() != 0:
+        print(f"error: run as root to write {avail} and reload nginx.\n\nGenerated config:\n{conf}")
+        return 1
+    avail.write_text(conf, encoding="utf-8")
+    if not enabled.exists():
+        enabled.symlink_to(avail)
+    subprocess.run(["nginx", "-t"], check=True)
+    subprocess.run(["systemctl", "reload", "nginx"], check=True)
+    if args.https:
+        subprocess.run(
+            ["certbot", "--nginx", "-d", domain, "--non-interactive", "--agree-tos", "--register-unsafely-without-email"],
+            check=True,
+        )
+    print(f"ok: {domain} -> {upstream} (listen {listen})")
+    return 0
+
+
 def cmd_token(args: argparse.Namespace) -> int:
     from middle_agentic import tokens
 
@@ -1134,6 +1175,14 @@ def build_parser() -> argparse.ArgumentParser:
     token.add_argument("provider", nargs="?", choices=sorted(ALL_SECRETS), help="anthropic, openai, gemini, openrouter")
     token.add_argument("--stdin", action="store_true", help="set: read the value from stdin instead of a prompt")
     token.set_defaults(func=cmd_token)
+
+    ui_domain = sub.add_parser("ui-domain", help="configure nginx reverse proxy for lagrantic-ui on a domain")
+    ui_domain.add_argument("domain", help="domain or subdomain (e.g. lagrantic.example.com)")
+    ui_domain.add_argument("--tailscale-ip", default="100.123.100.108", help="Tailscale IP to bind (default: 100.123.100.108)")
+    ui_domain.add_argument("--port", type=int, default=4178, help="lagrantic-ui port (default: 4178)")
+    ui_domain.add_argument("--public", action="store_true", help="listen on all interfaces instead of Tailscale IP only")
+    ui_domain.add_argument("--https", action="store_true", help="request a Let's Encrypt certificate via certbot (requires --public)")
+    ui_domain.set_defaults(func=cmd_ui_domain)
     return parser
 
 

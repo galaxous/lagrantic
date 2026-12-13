@@ -1,0 +1,10 @@
+[package]
+name = "lagrantic-desktop"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tao = "0.34"
+wry = "0.52"
+tokio = { version = "1", features = ["rt-multi-thread"] }
+lagrantic-ui = { path = "../server" }

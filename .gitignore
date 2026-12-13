@@ -24,3 +24,9 @@ agent_memory.db-*
 Thumbs.db
 .idea/
 .vscode/
+
+# Rust & Nuxt UI build artifacts
+ui/target/
+ui/web/node_modules/
+ui/web/.nuxt/
+ui/server/web/

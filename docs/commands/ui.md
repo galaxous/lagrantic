@@ -44,7 +44,7 @@ sudo lagrant ui-domain lagrantic.example.com --public --https
 - **Usage (`/usage`):** Request, token, and cost breakdowns by model, key, job, or day, plus gateway-wide daily budget settings.
 - **Memory (`/memory`):** Context hit-rate stats, semantic/context search (`POST /v1/memory/context`), session graph viewer, and session deletion (`POST /v1/memory/forget`).
 - **Keys (`/keys`):** List, create (with scopes and expiry), revoke API keys, and set per-key daily USD budgets.
-- **Chat (`/chat`):** Live test console against the gateway (`POST /v1/chat/completions`) with model selection.
+- **Chat (`/chat`):** Live test console against the gateway (`POST /v1/chat/completions`) with model selection, browser `localStorage` chat history, and an optional **Retain in DB** toggle (`POST /v1/memory/events`).
 - **Audit (`/audit`):** Filterable timeline of gateway and admin requests (`GET /admin/audit`).
 - **Backups (`/backups`):** SQLite backup schedule status and backup file list (`GET /admin/backups`).
 - **Settings (`/settings`):** Gateway node info, dark/light theme toggle, and auth status.

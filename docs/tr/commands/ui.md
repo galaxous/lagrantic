@@ -44,7 +44,7 @@ sudo lagrant ui-domain lagrantic.example.com --public --https
 - **Kullanım (`/usage`):** Model, anahtar, iş veya gün kırılımlı istek, token ve maliyet dağılımı ile günlük bütçe ayarları.
 - **Memory (`/memory`):** Bağlam isabet istatistikleri, memory arama (`POST /v1/memory/context`), oturum mesaj görüntüleyici ve oturum silme (`POST /v1/memory/forget`).
 - **Anahtarlar (`/keys`):** API anahtarı listeleme, oluşturma (kapsam ve süre ile), iptal etme ve anahtar bazlı günlük USD bütçesi belirleme.
-- **Sohbet (`/chat`):** Model seçerek gateway üzerinden doğrudan canlı test konsolu (`POST /v1/chat/completions`).
+- **Sohbet (`/chat`):** Model seçerek gateway üzerinden canlı test konsolu (`POST /v1/chat/completions`); sohbet geçmişi varsayılan olarak tarayıcıda (`localStorage`) tutulur ve isteğe bağlı **DB'de sakla** anahtarıyla gateway veritabanına (`POST /v1/memory/events`) yazılır.
 - **Denetim (`/audit`):** Gateway ve admin isteklerinin filtrelenebilir zaman çizelgesi (`GET /admin/audit`).
 - **Yedekler (`/backups`):** SQLite yedekleme zamanlaması ve mevcut yedek dosyaları (`GET /admin/backups`).
 - **Ayarlar (`/settings`):** Gateway node bilgileri, koyu/açık tema geçişi ve kimlik doğrulama durumu.

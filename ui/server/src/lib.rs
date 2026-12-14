@@ -164,7 +164,7 @@ fn allowed(path: &str, method: &Method) -> bool {
         || path.starts_with("admin/")
         || (path == "v1/chat/completions" && method == Method::POST)
         || (path.starts_with("v1/memory/")
-            && (method == Method::GET || path.ends_with("/context") || path.ends_with("/forget")))
+            && (method == Method::GET || path.ends_with("/context") || path.ends_with("/forget") || path.ends_with("/events")))
 }
 
 async fn proxy(

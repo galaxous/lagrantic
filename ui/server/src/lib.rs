@@ -162,7 +162,8 @@ pub async fn serve(cfg: Config, listener: tokio::net::TcpListener) -> std::io::R
 fn allowed(path: &str, method: &Method) -> bool {
     path == "health"
         || path.starts_with("admin/")
-        || (path.starts_with("v1/memory/") && (method == Method::GET || path.ends_with("/context")))
+        || (path.starts_with("v1/memory/")
+            && (method == Method::GET || path.ends_with("/context") || path.ends_with("/forget")))
 }
 
 async fn proxy(

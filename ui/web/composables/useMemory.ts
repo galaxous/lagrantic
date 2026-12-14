@@ -11,6 +11,8 @@ export function useMemory() {
   const activeSession = ref<SessionGraph | null>(null)
   const drawerOpen = ref(false)
   const drawerLoading = ref(false)
+  const searchResults = ref<Array<{ id?: string; session_id?: string; role?: string; content: string; score?: number }>>([])
+  const searching = ref(false)
 
   async function load() {
     loading.value = true
@@ -40,5 +42,28 @@ export function useMemory() {
     }
   }
 
-  return { stats, sessions, days, loading, error, activeSession, drawerOpen, drawerLoading, load, openSession }
+  async function searchContext(query: string) {
+    if (!query.trim()) {
+      searchResults.value = []
+      return
+    }
+    searching.value = true
+    try {
+      const res = await apiFetch<{ results?: Array<{ id?: string; session_id?: string; role?: string; content: string; score?: number }>; nodes?: Array<{ id?: string; session_id?: string; role?: string; content: string }> }>('v1/memory/context', {
+        method: 'POST',
+        body: { query: query.trim(), limit: 15 },
+      })
+      searchResults.value = res.results ?? res.nodes ?? []
+    } finally {
+      searching.value = false
+    }
+  }
+
+  async function forgetSession(session_id: string) {
+    await apiFetch('v1/memory/forget', { method: 'POST', body: { session_id } })
+    drawerOpen.value = false
+    await load()
+  }
+
+  return { stats, sessions, days, loading, error, activeSession, drawerOpen, drawerLoading, searchResults, searching, load, openSession, searchContext, forgetSession }
 }

@@ -149,6 +149,36 @@ def _budget_report(state: GatewayState, key: str | None = None) -> dict[str, Any
     return report
 
 
+class KeyCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1)
+    scopes: list[str] | None = None
+    expires_days: float | None = Field(default=None, gt=0)
+
+
+@router.get("/keys")
+async def list_keys(request: Request) -> dict[str, Any]:
+    return {"data": get_state(request).keys.list()}
+
+
+@router.post("/keys", status_code=201)
+async def create_key(body: KeyCreate, request: Request) -> dict[str, Any]:
+    state = get_state(request)
+    try:
+        token = state.keys.create(body.name, scopes=body.scopes, expires_days=body.expires_days)
+    except ApiKeyError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    return {"name": body.name, "token": token}
+
+
+@router.delete("/keys/{name}")
+async def revoke_key(name: str, request: Request) -> dict[str, Any]:
+    if not get_state(request).keys.revoke(name):
+        raise HTTPException(status_code=404, detail=f"no active key named '{name}'")
+    return {"name": name, "revoked": True}
+
+
 @router.put("/keys/{name}/budget")
 async def set_key_budget(name: str, body: KeyBudgetPatch, request: Request) -> dict[str, Any]:
     state = get_state(request)

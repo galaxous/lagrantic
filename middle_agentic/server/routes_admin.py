@@ -13,6 +13,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
+from middle_agentic.backup import list_backups, schedule_status
 from middle_agentic.config import TierConfig
 from middle_agentic.providers.chain import UnknownModelError
 from middle_agentic.server.api_keys import ApiKeyError
@@ -99,6 +100,11 @@ def _bad_request(exc: OverrideError) -> HTTPException:
 
 
 # -- reports -----------------------------------------------------------------------------
+@router.get("/backups")
+async def backups_status() -> dict[str, Any]:
+    return {"schedule": schedule_status(), "data": list_backups()}
+
+
 @router.get("/audit")
 async def audit_log(
     request: Request,

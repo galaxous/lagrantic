@@ -5,7 +5,7 @@ import {
   NLayoutFooter, NMenu, NInput, NButton, NIcon, NBadge, NAlert, darkTheme, type GlobalThemeOverrides,
 } from 'naive-ui'
 import {
-  GridOutline, CubeOutline, BarChartOutline, GitNetworkOutline, KeyOutline, ChatbubbleEllipsesOutline, ListOutline, SettingsOutline,
+  GridOutline, CubeOutline, BarChartOutline, GitNetworkOutline, KeyOutline, ChatbubbleEllipsesOutline, ListOutline, ServerOutline, SettingsOutline,
   SearchOutline, MoonOutline, SunnyOutline, LogOutOutline,
 } from '@vicons/ionicons5'
 import { useGateway } from '~/composables/useGateway'
@@ -45,6 +45,7 @@ const menuOptions = [
   { label: 'Anahtarlar', key: '/keys', icon: icon(KeyOutline) },
   { label: 'Sohbet', key: '/chat', icon: icon(ChatbubbleEllipsesOutline) },
   { label: 'Denetim', key: '/audit', icon: icon(ListOutline) },
+  { label: 'Yedekler', key: '/backups', icon: icon(ServerOutline) },
   { label: 'Ayarlar', key: '/settings', icon: icon(SettingsOutline) },
 ]
 

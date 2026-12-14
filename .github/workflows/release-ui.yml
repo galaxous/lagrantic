@@ -14,6 +14,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Verify version matches tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          PKG=$(python3 -c "import re; print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', open('middle_agentic/__init__.py').read()).group(1))")
+          test "$TAG" = "$PKG" || { echo "Tag v$TAG != __version__ $PKG"; exit 1; }
       - uses: actions/setup-node@v4
         with:
           node-version: 20

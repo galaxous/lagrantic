@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from middle_agentic.config import TierConfig
 from middle_agentic.providers.chain import UnknownModelError
 from middle_agentic.server.api_keys import ApiKeyError
+from middle_agentic.server.audit import AuditLog
 from middle_agentic.server.auth import require_scopes
 from middle_agentic.server.overrides import OverrideError
 from middle_agentic.server.state import GatewayState, get_state
@@ -105,7 +106,8 @@ async def audit_log(
     hours: float = Query(default=24, ge=0.1, le=720),
     limit: int = Query(default=100, ge=1, le=500),
 ) -> dict[str, Any]:
-    return {"data": get_state(request).audit.query(key=key, hours=hours, limit=limit)}
+    state = get_state(request)
+    return {"data": AuditLog(state.settings.memory.resolved_db_path()).query(key=key, hours=hours, limit=limit)}
 
 
 @router.get("/usage")

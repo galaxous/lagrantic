@@ -85,3 +85,27 @@ def test_corrupt_backup_is_rejected(tmp_path: Path) -> None:
     bad.write_bytes(b"not a gzip file")
     with pytest.raises(BackupError):
         verify_backup(bad)
+
+
+def test_admin_backups_create_and_list(settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi.testclient import TestClient
+
+    from middle_agentic.server.api_keys import ApiKeyStore
+    from middle_agentic.server.app import create_app
+
+    monkeypatch.setenv("MAGENT_HOME", str(tmp_path))
+    admin_key = "mag_admin_backup_test_0123456789"
+    ApiKeyStore(settings.memory.resolved_db_path()).create("admin-backup", scopes="admin", value=admin_key)
+    headers = {"Authorization": f"Bearer {admin_key}"}
+
+    with TestClient(create_app(settings)) as client:
+        created = client.post("/admin/backups", headers=headers)
+        assert created.status_code == 201
+        body = created.json()
+        assert body["integrity"] == "ok"
+        assert Path(body["path"]).is_file()
+
+        listed = client.get("/admin/backups", headers=headers)
+        assert listed.status_code == 200
+        paths = [row["path"] for row in listed.json()["data"]]
+        assert body["path"] in paths

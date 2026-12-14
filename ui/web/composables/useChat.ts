@@ -26,6 +26,7 @@ export function useChat() {
   const activeId = ref<string>('')
   const sending = ref(false)
   const error = ref<string | null>(null)
+  let abortCtrl: AbortController | null = null
 
   if (typeof localStorage !== 'undefined') {
     try {
@@ -57,6 +58,7 @@ export function useChat() {
   const messages = computed(() => activeChat.value?.messages ?? [])
 
   function newChat() {
+    stop()
     const c: ChatThread = { id: uid(), title: 'Yeni sohbet', retain: false, messages: [], updatedAt: Date.now() }
     chats.value.unshift(c)
     activeId.value = c.id
@@ -64,11 +66,13 @@ export function useChat() {
   }
 
   function selectChat(id: string) {
+    stop()
     activeId.value = id
     error.value = null
   }
 
   function deleteChat(id: string) {
+    if (activeId.value === id) stop()
     chats.value = chats.value.filter((c) => c.id !== id)
     if (!chats.value.length) newChat()
     else if (activeId.value === id) activeId.value = chats.value[0].id
@@ -92,6 +96,13 @@ export function useChat() {
     }
   }
 
+  function stop() {
+    if (abortCtrl) {
+      abortCtrl.abort()
+      abortCtrl = null
+    }
+  }
+
   async function send(prompt: string, model?: string) {
     const text = prompt.trim()
     const chat = activeChat.value
@@ -99,31 +110,95 @@ export function useChat() {
     if (!chat.messages.length) chat.title = text.slice(0, 36)
     chat.messages.push({ role: 'user', content: text })
     chat.updatedAt = Date.now()
-    if (chat.retain) await persistMessage(chat.id, 'user', text)
+
+    const payload = {
+      ...(model ? { model } : {}),
+      stream: true,
+      messages: chat.messages.map((m) => ({ role: m.role, content: m.content })),
+    }
+
+    const assistantMsg: ChatMessage = reactive({ role: 'assistant', content: '', model: undefined })
+    chat.messages.push(assistantMsg)
 
     sending.value = true
     error.value = null
+    abortCtrl = new AbortController()
     try {
-      const payload = {
-        ...(model ? { model } : {}),
-        messages: chat.messages.map((m) => ({ role: m.role, content: m.content })),
+      const res = await fetch('/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-session-id': chat.id,
+          'x-memory': chat.retain ? 'on' : 'off',
+        },
+        body: JSON.stringify(payload),
+        signal: abortCtrl.signal,
+      })
+
+      if (!res.ok) {
+        const raw = await res.text()
+        let msg = raw
+        try {
+          const j = JSON.parse(raw)
+          msg = j.detail || j.error?.message || raw
+        } catch {}
+        throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg))
       }
-      const res = await apiFetch<{
-        model?: string
-        choices?: Array<{ message?: { content?: string } }>
-      }>('v1/chat/completions', { method: 'POST', body: payload })
-      const reply = res.choices?.[0]?.message?.content ?? ''
-      chat.messages.push({ role: 'assistant', content: reply, model: res.model })
+
+      const tierHeader = res.headers.get('x-gateway-tier-name') || res.headers.get('x-gateway-model') || undefined
+      if (tierHeader) assistantMsg.model = tierHeader
+
+      const ct = res.headers.get('content-type') || ''
+      if (!ct.includes('text/event-stream') || !res.body) {
+        const data = (await res.json()) as {
+          model?: string
+          choices?: Array<{ message?: { content?: string } }>
+        }
+        assistantMsg.content = data.choices?.[0]?.message?.content ?? ''
+        if (!assistantMsg.model && data.model) assistantMsg.model = data.model
+      } else {
+        const reader = res.body.getReader()
+        const decoder = new TextDecoder()
+        let buf = ''
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          buf += decoder.decode(value, { stream: true })
+          const lines = buf.split('\n')
+          buf = lines.pop() ?? ''
+          for (const rawLine of lines) {
+            const line = rawLine.trim()
+            if (!line.startsWith('data:')) continue
+            const dataStr = line.slice(5).trim()
+            if (!dataStr || dataStr === '[DONE]') continue
+            try {
+              const chunk = JSON.parse(dataStr) as {
+                model?: string
+                choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>
+              }
+              if (!assistantMsg.model && chunk.model) assistantMsg.model = chunk.model
+              const delta = chunk.choices?.[0]?.delta?.content ?? chunk.choices?.[0]?.message?.content ?? ''
+              if (delta) assistantMsg.content += delta
+            } catch {}
+          }
+        }
+      }
       chat.updatedAt = Date.now()
-      if (chat.retain && reply) await persistMessage(chat.id, 'assistant', reply)
     } catch (e: unknown) {
-      error.value = e instanceof Error ? e.message : String(e)
+      if (e instanceof DOMException && e.name === 'AbortError') {
+        if (!assistantMsg.content) chat.messages.pop()
+      } else {
+        if (!assistantMsg.content) chat.messages.pop()
+        error.value = e instanceof Error ? e.message : String(e)
+      }
     } finally {
+      abortCtrl = null
       sending.value = false
     }
   }
 
   function clear() {
+    stop()
     if (activeChat.value) {
       activeChat.value.messages = []
       activeChat.value.title = 'Yeni sohbet'
@@ -131,5 +206,5 @@ export function useChat() {
     error.value = null
   }
 
-  return { chats, activeChat, activeId, messages, sending, error, newChat, selectChat, deleteChat, toggleRetain, send, clear }
+  return { chats, activeChat, activeId, messages, sending, error, newChat, selectChat, deleteChat, toggleRetain, send, stop, clear }
 }

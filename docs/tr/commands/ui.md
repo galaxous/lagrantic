@@ -40,11 +40,11 @@ sudo lagrant ui-domain lagrantic.example.com --public --https
 ## Arayüz Sayfaları
 
 - **Dashboard (`/`):** Gateway sağlığı, hazır model sayısı, günlük bütçe ilerlemesi, memory istatistikleri ve model zinciri durumu.
-- **Modeller (`/models`):** Tier açma/kapama, yönlendirme sırasını değiştirme, canlı test, çalışma zamanı modeli ekleme veya sıfırlama.
+- **Modeller (`/models`):** Tier açma/kapama, yönlendirme sırasını değiştirme, canlı düzenleme (`PATCH /admin/models/{name}`), canlı test, çalışma zamanı modeli ekleme/silme veya sıfırlama.
 - **Kullanım (`/usage`):** Model, anahtar, iş veya gün kırılımlı istek, token ve maliyet dağılımı ile günlük bütçe ayarları.
-- **Memory (`/memory`):** Bağlam isabet istatistikleri, memory arama (`POST /v1/memory/context`), oturum mesaj görüntüleyici ve oturum silme (`POST /v1/memory/forget`).
+- **Memory (`/memory`):** Bağlam isabet istatistikleri, memory arama (`POST /v1/memory/context`), manuel `decision`/`fact`/`note` kaydı ekleme (`POST /v1/memory/events`), rol filtreli oturum görüntüleyici ve tekil düğüm veya tam oturum silme (`POST /v1/memory/forget`).
 - **Anahtarlar (`/keys`):** API anahtarı listeleme, oluşturma (kapsam ve süre ile), iptal etme ve anahtar bazlı günlük USD bütçesi belirleme.
-- **Sohbet (`/chat`):** Model seçerek gateway üzerinden canlı test konsolu (`POST /v1/chat/completions`); sohbet geçmişi varsayılan olarak tarayıcıda (`localStorage`) tutulur ve isteğe bağlı **DB'de sakla** anahtarıyla gateway veritabanına (`POST /v1/memory/events`) yazılır.
+- **Sohbet (`/chat`):** Model seçerek gateway üzerinden canlı SSE akışlı test konsolu (`POST /v1/chat/completions`), Markdown ve kopyalanabilir kod blokları, akışı durdurma, tarayıcı (`localStorage`) sohbet geçmişi ve isteğe bağlı **DB'de sakla** anahtarı.
 - **Denetim (`/audit`):** Gateway ve admin isteklerinin filtrelenebilir zaman çizelgesi (`GET /admin/audit`).
-- **Yedekler (`/backups`):** SQLite yedekleme zamanlaması ve mevcut yedek dosyaları (`GET /admin/backups`).
+- **Yedekler (`/backups`):** SQLite yedekleme zamanlaması, mevcut yedek dosyaları (`GET /admin/backups`) ve tek tıkla manuel yedek alma (`POST /admin/backups`).
 - **Ayarlar (`/settings`):** Gateway node bilgileri, koyu/açık tema geçişi ve kimlik doğrulama durumu.

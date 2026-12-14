@@ -1,10 +1,20 @@
 <script setup lang="ts">
 import { onMounted } from 'vue'
-import { NCard, NDataTable, NDescriptions, NDescriptionsItem, NButton, type DataTableColumns } from 'naive-ui'
+import { NCard, NDataTable, NDescriptions, NDescriptionsItem, NButton, NSpace, useMessage, type DataTableColumns } from 'naive-ui'
 import { useBackups, type BackupRow } from '~/composables/useBackups'
 
-const { rows, schedule, loading, error, load } = useBackups()
+const msg = useMessage()
+const { rows, schedule, loading, creating, error, load, create } = useBackups()
 onMounted(load)
+
+async function onCreate() {
+  try {
+    const res = await create()
+    msg.success(`Yedek alındı (${(res.size_bytes / 1024).toFixed(1)} KB, integrity: ${res.integrity})`)
+  } catch (e: unknown) {
+    msg.error(e instanceof Error ? e.message : String(e))
+  }
+}
 
 const columns: DataTableColumns<BackupRow> = [
   { title: 'Dosya', key: 'name', render: (r) => r.name ?? r.path ?? '—' },
@@ -16,8 +26,8 @@ const columns: DataTableColumns<BackupRow> = [
   },
   {
     title: 'Tarih',
-    key: 'mtime',
-    render: (r) => (r.mtime ? new Date(r.mtime * 1000).toLocaleString('tr-TR') : '—'),
+    key: 'modified',
+    render: (r) => r.modified ?? (r.mtime ? new Date(r.mtime * 1000).toLocaleString('tr-TR') : '—'),
   },
 ]
 </script>
@@ -28,7 +38,10 @@ const columns: DataTableColumns<BackupRow> = [
       <h1 style="margin: 0; font-size: 22px">Yedekler</h1>
       <div style="opacity: 0.65">SQLite yedekleme zamanlaması ve mevcut yedekler</div>
     </div>
-    <n-button size="small" @click="load">Yenile</n-button>
+    <n-space>
+      <n-button size="small" type="primary" :loading="creating" @click="onCreate">Şimdi yedek al</n-button>
+      <n-button size="small" @click="load">Yenile</n-button>
+    </n-space>
   </div>
 
   <n-card v-if="schedule" title="Zamanlama" size="small" style="margin-bottom: 16px">

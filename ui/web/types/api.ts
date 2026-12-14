@@ -29,6 +29,9 @@ export interface ModelRow {
   position: number | null
   price_in?: number | null
   price_out?: number | null
+  timeout?: number | null
+  max_concurrency?: number | null
+  queue_wait?: number | null
   in_flight?: number
   overridden?: boolean
   available: boolean | null

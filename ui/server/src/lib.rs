@@ -191,8 +191,10 @@ async fn proxy(
         Err(_) => return (StatusCode::PAYLOAD_TOO_LARGE, "body too large").into_response(),
     };
     let mut req = st.http.request(method, url).body(bytes);
-    if let Some(ct) = headers.get(header::CONTENT_TYPE) {
-        req = req.header(header::CONTENT_TYPE, ct);
+    for h in [header::CONTENT_TYPE, header::HeaderName::from_static("x-session-id"), header::HeaderName::from_static("x-memory")] {
+        if let Some(v) = headers.get(&h) {
+            req = req.header(h, v);
+        }
     }
     if let Some(key) = &st.cfg.api_key {
         req = req.bearer_auth(key);
@@ -200,12 +202,18 @@ async fn proxy(
     match req.send().await {
         Ok(resp) => {
             let status = StatusCode::from_u16(resp.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
-            let ct = resp.headers().get(header::CONTENT_TYPE).cloned();
-            let data = resp.bytes().await.unwrap_or_default();
-            let mut out = Response::new(Body::from(data));
+            let resp_headers = resp.headers().clone();
+            let mut out = Response::new(Body::from_stream(resp.bytes_stream()));
             *out.status_mut() = status;
-            if let Some(ct) = ct {
-                out.headers_mut().insert(header::CONTENT_TYPE, ct);
+            for h in [
+                header::CONTENT_TYPE,
+                header::CACHE_CONTROL,
+                header::HeaderName::from_static("x-gateway-tier-name"),
+                header::HeaderName::from_static("x-gateway-model"),
+            ] {
+                if let Some(v) = resp_headers.get(&h) {
+                    out.headers_mut().insert(h, v.clone());
+                }
             }
             out
         }

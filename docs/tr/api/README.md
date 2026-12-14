@@ -46,3 +46,4 @@
 | `DELETE` | `/admin/keys/{name}` | Aktif bir API anahtarını iptal eder. |
 | `GET` | `/admin/audit?hours=24&limit=100` | Son gateway/admin denetim kayıtlarını sorgular. |
 | `GET` | `/admin/backups` | Yedekleme zamanlaması ve SQLite yedek dosyalarının listesi. |
+| `POST` | `/admin/backups` | Anında çevrimiçi SQLite yedeği alır (WAL uyumlu, gzip sıkıştırmalı, bütünlük doğrulamalı). |

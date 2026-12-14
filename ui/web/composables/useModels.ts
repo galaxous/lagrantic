@@ -50,8 +50,27 @@ export function useModels() {
     await Promise.all([load(), refreshHealth()])
   }
 
-  async function remove(name: string) {
-    await apiFetch(`admin/models/${encodeURIComponent(name)}`, { method: 'DELETE' })
+  async function patch(
+    name: string,
+    body: {
+      model?: string
+      timeout?: number
+      price_in?: number
+      price_out?: number
+      max_concurrency?: number
+      queue_wait?: number
+    },
+  ) {
+    await apiFetch(`admin/models/${encodeURIComponent(name)}`, {
+      method: 'PATCH',
+      body,
+    })
+    await Promise.all([load(), refreshHealth()])
+  }
+
+  async function remove(name: string, isRuntime = false) {
+    const q = isRuntime ? '?remove=true' : ''
+    await apiFetch(`admin/models/${encodeURIComponent(name)}${q}`, { method: 'DELETE' })
     await Promise.all([load(), refreshHealth()])
   }
 
@@ -60,5 +79,5 @@ export function useModels() {
     await Promise.all([load(), refreshHealth()])
   }
 
-  return { models, loading, error, load, toggle, move, test, add, remove, resetOrder }
+  return { models, loading, error, load, toggle, patch, move, test, add, remove, resetOrder }
 }

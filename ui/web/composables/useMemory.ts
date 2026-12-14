@@ -49,9 +49,12 @@ export function useMemory() {
     }
     searching.value = true
     try {
-      const res = await apiFetch<{ results?: Array<{ id?: string; session_id?: string; role?: string; content: string; score?: number }>; nodes?: Array<{ id?: string; session_id?: string; role?: string; content: string }> }>('v1/memory/context', {
+      const res = await apiFetch<{
+        results?: Array<{ id?: string; session_id?: string; role?: string; content: string; score?: number }>
+        nodes?: Array<{ id?: string; session_id?: string; role?: string; content: string }>
+      }>('v1/memory/context', {
         method: 'POST',
-        body: { query: query.trim(), limit: 15 },
+        body: { query: query.trim(), recent_limit: 15, related_limit: 15 },
       })
       searchResults.value = res.results ?? res.nodes ?? []
     } finally {
@@ -59,11 +62,58 @@ export function useMemory() {
     }
   }
 
+  async function addNode(payload: { session_id: string; role: string; content: string }) {
+    await apiFetch('v1/memory/events', {
+      method: 'POST',
+      body: payload,
+    })
+    await load()
+    if (activeSession.value?.session_id === payload.session_id) {
+      await openSession(payload.session_id)
+    }
+  }
+
+  async function forgetNode(session_id: string, id: string) {
+    await apiFetch('v1/memory/forget', {
+      method: 'POST',
+      body: { session_id, ids: [id], with_answers: false, dry_run: false, reason: 'ui_delete_node' },
+    })
+    if (activeSession.value?.session_id === session_id) {
+      activeSession.value = {
+        ...activeSession.value,
+        nodes: activeSession.value.nodes.filter((n) => n.id !== id),
+      }
+    }
+    await load()
+  }
+
   async function forgetSession(session_id: string) {
-    await apiFetch('v1/memory/forget', { method: 'POST', body: { session_id } })
+    const ids = activeSession.value?.session_id === session_id ? activeSession.value.nodes.map((n) => n.id) : []
+    if (!ids.length) return
+    await apiFetch('v1/memory/forget', {
+      method: 'POST',
+      body: { session_id, ids, with_answers: true, dry_run: false, reason: 'ui_delete_session' },
+    })
     drawerOpen.value = false
     await load()
   }
 
-  return { stats, sessions, days, loading, error, activeSession, drawerOpen, drawerLoading, searchResults, searching, load, openSession, searchContext, forgetSession }
+  return {
+    stats,
+    sessions,
+    days,
+    loading,
+    error,
+    activeSession,
+    drawerOpen,
+    drawerLoading,
+    searchResults,
+    searching,
+    load,
+    openSession,
+    searchContext,
+    addNode,
+    forgetNode,
+    forgetSession,
+  }
 }

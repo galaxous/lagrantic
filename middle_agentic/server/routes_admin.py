@@ -8,12 +8,13 @@ config.yaml is never rewritten. Every call is written to the audit log with the 
 """
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from middle_agentic.backup import list_backups, schedule_status
+from middle_agentic.backup import BackupError, create_backup, list_backups, schedule_status
 from middle_agentic.config import TierConfig
 from middle_agentic.providers.chain import UnknownModelError
 from middle_agentic.server.api_keys import ApiKeyError
@@ -103,6 +104,16 @@ def _bad_request(exc: OverrideError) -> HTTPException:
 @router.get("/backups")
 async def backups_status() -> dict[str, Any]:
     return {"schedule": schedule_status(), "data": list_backups()}
+
+
+@router.post("/backups", status_code=201)
+async def backups_create(request: Request) -> dict[str, Any]:
+    state = get_state(request)
+    try:
+        result = await asyncio.to_thread(create_backup, state.settings.memory.resolved_db_path())
+    except BackupError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return result.as_dict()
 
 
 @router.get("/audit")

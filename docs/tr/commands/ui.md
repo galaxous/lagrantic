@@ -36,3 +36,14 @@ sudo lagrant ui-domain lagrantic.example.com --public --https
 | `--port` | `4178` | `lagrantic-ui` portu |
 | `--public` | `false` | Tüm arayüzlerde (`80`) dinle |
 | `--https` | `false` | Kurulum sonrası `certbot --nginx` çalıştır |
+
+## Arayüz Sayfaları
+
+- **Dashboard (`/`):** Gateway sağlığı, hazır model sayısı, günlük bütçe ilerlemesi, memory istatistikleri ve model zinciri durumu.
+- **Modeller (`/models`):** Tier açma/kapama, yönlendirme sırasını değiştirme, canlı test, çalışma zamanı modeli ekleme veya sıfırlama.
+- **Kullanım (`/usage`):** Model, anahtar, iş veya gün kırılımlı istek, token ve maliyet dağılımı ile günlük bütçe ayarları.
+- **Memory (`/memory`):** Bağlam isabet istatistikleri, memory arama (`POST /v1/memory/context`), oturum mesaj görüntüleyici ve oturum silme (`POST /v1/memory/forget`).
+- **Anahtarlar (`/keys`):** API anahtarı listeleme, oluşturma (kapsam ve süre ile), iptal etme ve anahtar bazlı günlük USD bütçesi belirleme.
+- **Sohbet (`/chat`):** Model seçerek gateway üzerinden doğrudan canlı test konsolu (`POST /v1/chat/completions`).
+- **Denetim (`/audit`):** Gateway ve admin isteklerinin filtrelenebilir zaman çizelgesi (`GET /admin/audit`).
+- **Ayarlar (`/settings`):** Gateway node bilgileri, koyu/açık tema geçişi ve kimlik doğrulama durumu.

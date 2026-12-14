@@ -36,3 +36,14 @@ sudo lagrant ui-domain lagrantic.example.com --public --https
 | `--port` | `4178` | Upstream `lagrantic-ui` port |
 | `--public` | `false` | Listen on all interfaces (`80`) |
 | `--https` | `false` | Run `certbot --nginx` after configuring |
+
+## UI Pages
+
+- **Dashboard (`/`):** Gateway health, ready model count, daily budget progress, memory stats, and model chain status.
+- **Models (`/models`):** Enable/disable tiers, reorder routing chain, run live probe tests, add runtime models, or reset overrides.
+- **Usage (`/usage`):** Request, token, and cost breakdowns by model, key, job, or day, plus gateway-wide daily budget settings.
+- **Memory (`/memory`):** Context hit-rate stats, semantic/context search (`POST /v1/memory/context`), session graph viewer, and session deletion (`POST /v1/memory/forget`).
+- **Keys (`/keys`):** List, create (with scopes and expiry), revoke API keys, and set per-key daily USD budgets.
+- **Chat (`/chat`):** Live test console against the gateway (`POST /v1/chat/completions`) with model selection.
+- **Audit (`/audit`):** Filterable timeline of gateway and admin requests (`GET /admin/audit`).
+- **Settings (`/settings`):** Gateway node info, dark/light theme toggle, and auth status.

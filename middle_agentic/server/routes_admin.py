@@ -98,6 +98,16 @@ def _bad_request(exc: OverrideError) -> HTTPException:
 
 
 # -- reports -----------------------------------------------------------------------------
+@router.get("/audit")
+async def audit_log(
+    request: Request,
+    key: str | None = Query(default=None),
+    hours: float = Query(default=24, ge=0.1, le=720),
+    limit: int = Query(default=100, ge=1, le=500),
+) -> dict[str, Any]:
+    return {"data": get_state(request).audit.query(key=key, hours=hours, limit=limit)}
+
+
 @router.get("/usage")
 async def usage(
     request: Request,

@@ -25,7 +25,10 @@ def admin_settings(settings: Settings) -> Settings:
     return settings
 
 
-def test_add_use_reorder_and_remove_runtime_tier(admin_settings: Settings, fake_llm: FakeLLM) -> None:
+def test_add_use_reorder_and_remove_runtime_tier(
+    admin_settings: Settings, fake_llm: FakeLLM, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     with TestClient(create_app(admin_settings)) as client:
         created = client.post(
             "/admin/models",

@@ -48,3 +48,4 @@
 - `POST /admin/keys` — Yeni API anahtarı oluşturur (`{ "name": "...", "scopes": [...], "expires_days": 30 }`).
 - `DELETE /admin/keys/{name}` — Aktif bir API anahtarını iptal eder.
 - `GET /admin/audit?hours=24&limit=100` — Son gateway/admin denetim kayıtlarını sorgular.
+- `GET /admin/backups` — Yedekleme zamanlaması ve SQLite yedek dosyalarının listesi.

@@ -48,3 +48,4 @@ All endpoints except `GET /health` require `Authorization: Bearer <key>`.
 - `POST /admin/keys` — Create an API key (`{ "name": "...", "scopes": [...], "expires_days": 30 }`).
 - `DELETE /admin/keys/{name}` — Revoke an active API key.
 - `GET /admin/audit?hours=24&limit=100` — Query recent gateway/admin audit log entries.
+- `GET /admin/backups` — Backup schedule status and SQLite backup file list.

@@ -46,4 +46,5 @@ sudo lagrant ui-domain lagrantic.example.com --public --https
 - **Anahtarlar (`/keys`):** API anahtarı listeleme, oluşturma (kapsam ve süre ile), iptal etme ve anahtar bazlı günlük USD bütçesi belirleme.
 - **Sohbet (`/chat`):** Model seçerek gateway üzerinden doğrudan canlı test konsolu (`POST /v1/chat/completions`).
 - **Denetim (`/audit`):** Gateway ve admin isteklerinin filtrelenebilir zaman çizelgesi (`GET /admin/audit`).
+- **Yedekler (`/backups`):** SQLite yedekleme zamanlaması ve mevcut yedek dosyaları (`GET /admin/backups`).
 - **Ayarlar (`/settings`):** Gateway node bilgileri, koyu/açık tema geçişi ve kimlik doğrulama durumu.

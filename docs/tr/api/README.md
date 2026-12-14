@@ -41,11 +41,8 @@
 | `DELETE` | `/admin/models/{name}[?remove=true]` | Override'ı sıfırlar veya çalışma zamanında eklenen katmanı siler. |
 | `PUT` / `DELETE` | `/admin/models/order` | Katman sırasını değiştirir veya sıfırlar. |
 | `POST` | `/admin/models/{name}/test` | Tek bir katmanı doğrudan test eder. |
-
-## Anahtar Yönetimi ve Denetim Kaydı (Admin)
-
-- `GET /admin/keys` — API anahtarlarını listeler (ad, ön ek, kapsamlar, durum).
-- `POST /admin/keys` — Yeni API anahtarı oluşturur (`{ "name": "...", "scopes": [...], "expires_days": 30 }`).
-- `DELETE /admin/keys/{name}` — Aktif bir API anahtarını iptal eder.
-- `GET /admin/audit?hours=24&limit=100` — Son gateway/admin denetim kayıtlarını sorgular.
-- `GET /admin/backups` — Yedekleme zamanlaması ve SQLite yedek dosyalarının listesi.
+| `GET` | `/admin/keys` | API anahtarlarını listeler (ad, ön ek, kapsamlar, durum). |
+| `POST` | `/admin/keys` | Yeni API anahtarı oluşturur (`name`, `scopes`, `expires_days`). |
+| `DELETE` | `/admin/keys/{name}` | Aktif bir API anahtarını iptal eder. |
+| `GET` | `/admin/audit?hours=24&limit=100` | Son gateway/admin denetim kayıtlarını sorgular. |
+| `GET` | `/admin/backups` | Yedekleme zamanlaması ve SQLite yedek dosyalarının listesi. |

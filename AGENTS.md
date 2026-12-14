@@ -31,3 +31,10 @@ that makes sense without this conversation:
 ## Release & Deployment Workflow (RackNerd)
 - **Local Development:** UI (`ui/web` + `ui/server`) and backend changes may be built and tested locally against the RackNerd gateway over Tailscale (`http://100.123.100.108:8000`).
 - **Production Releases:** Whenever UI or backend work is completed, always commit, bump/tag a new `v*` release (`git tag v0.x.y && git push origin main --tags`) so GitHub Actions builds all platform artifacts (`linux-x86_64`, `macos-arm64`, `macos-x86_64`), and upgrade RackNerd from that release (`racknerd-ops`) rather than compiling Rust/Node directly on the VPS.
+
+## UI & Documentation Standards
+- **UI Stack:** `ui/web` uses **Nuxt 3 + Vue 3 + TypeScript + Naive UI** (`composables/` hook pattern, `ssr: false` static export to `ui/server/web`), styled with a **Docker Desktop-like light theme** (with dark toggle), embedded in `lagrantic-ui` (`axum` + `rust-embed`) and `lagrantic-desktop` (`tao` + `wry`).
+- **RackNerd Services:** `magent-gateway` and `magent-telegram` run as `systemd --user` services under `hermes` (`ssh racknerd_hermes`); `lagrantic-ui` runs as a system service bound to the Tailscale IP with `LAGRANTIC_UI_PASSWORD` session auth.
+- **Version Sync:** Keep `middle_agentic/__init__.py` and `pyproject.toml` versions in sync with `v*` release tags.
+- **No Hardcoded IPs:** Never hardcode personal Tailscale IPs as defaults in CLI flags (e.g. `lagrant ui-domain` requires `--tailscale-ip` unless `--public` is set) or public docs.
+- **Docs Consistency:** Add new API endpoints directly into the existing Markdown tables in `docs/api/README.md` and `docs/tr/api/README.md`, and register new doc pages in `docs/.vitepress/config.mjs` sidebars (EN & TR).

@@ -64,6 +64,7 @@ export default defineConfig({
               text: 'Commands (lagrant)',
               items: [
                 { text: 'All CLI Commands', link: '/commands/README' },
+                { text: 'Web & Desktop UI', link: '/commands/ui' },
               ],
             },
           ],
@@ -134,6 +135,7 @@ export default defineConfig({
               text: 'Komutlar (lagrant)',
               items: [
                 { text: 'Tüm CLI Komutları', link: '/tr/commands/README' },
+                { text: 'Web ve Masaüstü Arayüzü', link: '/tr/commands/ui' },
               ],
             },
           ],

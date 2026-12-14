@@ -29,4 +29,5 @@ Thumbs.db
 ui/target/
 ui/web/node_modules/
 ui/web/.nuxt/
+ui/web/.output/
 ui/server/web/

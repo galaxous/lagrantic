@@ -39,7 +39,7 @@ async def memory_context(body: ContextRequest, state: GatewayState = Depends(req
         session_id, body.query, body.recent_limit, body.related_limit, body.important_limit
     )
     context = format_context(rows, state.settings.memory.snippet_chars)
-    await state.memory.record_context_metric("memory_api", session_id, len(rows), len(context))
+    await state.memory.record_context_metric("memory_api", session_id, len(rows), len(context or ""))
     return {
         "session_id": session_id,
         "nodes": rows,

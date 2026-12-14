@@ -10,6 +10,17 @@ permissions:
   contents: write
 
 jobs:
+  test-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: pytest -q
+
   build-web:
     runs-on: ubuntu-latest
     steps:
@@ -31,7 +42,7 @@ jobs:
           path: ui/server/web
 
   build-rust:
-    needs: build-web
+    needs: [test-python, build-web]
     strategy:
       fail-fast: false
       matrix:

@@ -23,8 +23,8 @@ Sunucu; `LAGRANTIC_GATEWAY_URL` / `MAGENT_URL` (ortam değişkeni, `.env` veya `
 `lagrantic-ui` servisini port yazmadan `nginx` arkasında yayınlamak için:
 
 ```bash
-# Yalnızca Tailscale içi (varsayılan, 100.123.100.108:80)
-sudo lagrant ui-domain lagrantic.example.com
+# Yalnızca Tailscale içi (Tailscale IP'niz zorunludur)
+sudo lagrant ui-domain lagrantic.example.com --tailscale-ip <TAILSCALE_IP>
 
 # Genel internet + Let's Encrypt HTTPS
 sudo lagrant ui-domain lagrantic.example.com --public --https
@@ -32,7 +32,7 @@ sudo lagrant ui-domain lagrantic.example.com --public --https
 
 | Bayrak | Varsayılan | Açıklama |
 | :--- | :--- | :--- |
-| `--tailscale-ip` | `100.123.100.108` | `--public` verilmediğinde dinlenecek Tailscale IP'si |
+| `--tailscale-ip` | — | Dinlenecek Tailscale IP'si (`--public` verilmediğinde zorunlu) |
 | `--port` | `4178` | `lagrantic-ui` portu |
 | `--public` | `false` | Tüm arayüzlerde (`80`) dinle |
 | `--https` | `false` | Kurulum sonrası `certbot --nginx` çalıştır |

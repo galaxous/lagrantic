@@ -23,8 +23,8 @@ Set `LAGRANTIC_UI_PASSWORD` (or `LAGRANTIC_UI_TOKEN`) to require a login screen 
 Expose `lagrantic-ui` behind `nginx` without a port:
 
 ```bash
-# Tailscale-only (default, binds 100.123.100.108:80)
-sudo lagrant ui-domain lagrantic.example.com
+# Tailscale-only (requires your Tailscale IP)
+sudo lagrant ui-domain lagrantic.example.com --tailscale-ip <TAILSCALE_IP>
 
 # Public with Let's Encrypt HTTPS
 sudo lagrant ui-domain lagrantic.example.com --public --https
@@ -32,7 +32,7 @@ sudo lagrant ui-domain lagrantic.example.com --public --https
 
 | Flag | Default | Description |
 | :--- | :--- | :--- |
-| `--tailscale-ip` | `100.123.100.108` | Tailscale IP to bind when `--public` is not set |
+| `--tailscale-ip` | — | Tailscale IP to bind (required unless `--public` is set) |
 | `--port` | `4178` | Upstream `lagrantic-ui` port |
 | `--public` | `false` | Listen on all interfaces (`80`) |
 | `--https` | `false` | Run `certbot --nginx` after configuring |

@@ -416,6 +416,9 @@ def cmd_ui_domain(args: argparse.Namespace) -> int:
     from pathlib import Path
 
     domain = args.domain.strip()
+    if not args.public and not args.tailscale_ip:
+        print("error: --tailscale-ip is required unless --public is set")
+        return 2
     listen = "80" if args.public else f"{args.tailscale_ip}:80"
     upstream = f"http://{'127.0.0.1' if args.public else args.tailscale_ip}:{args.port}"
     conf = (
@@ -1178,7 +1181,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     ui_domain = sub.add_parser("ui-domain", help="configure nginx reverse proxy for lagrantic-ui on a domain")
     ui_domain.add_argument("domain", help="domain or subdomain (e.g. lagrantic.example.com)")
-    ui_domain.add_argument("--tailscale-ip", default="100.123.100.108", help="Tailscale IP to bind (default: 100.123.100.108)")
+    ui_domain.add_argument("--tailscale-ip", default=None, help="Tailscale IP to bind (required unless --public is set)")
     ui_domain.add_argument("--port", type=int, default=4178, help="lagrantic-ui port (default: 4178)")
     ui_domain.add_argument("--public", action="store_true", help="listen on all interfaces instead of Tailscale IP only")
     ui_domain.add_argument("--https", action="store_true", help="request a Let's Encrypt certificate via certbot (requires --public)")

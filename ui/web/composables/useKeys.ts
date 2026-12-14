@@ -41,5 +41,13 @@ export function useKeys() {
     await load()
   }
 
-  return { keys, loading, error, load, create, revoke }
+  async function setBudget(name: string, opts: { daily_usd?: number | null; on_exceed?: string; clear?: boolean }) {
+    await apiFetch(`admin/keys/${encodeURIComponent(name)}/budget`, {
+      method: 'PUT',
+      body: opts,
+    })
+    await load()
+  }
+
+  return { keys, loading, error, load, create, revoke, setBudget }
 }

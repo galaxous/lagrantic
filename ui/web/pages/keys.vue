@@ -9,9 +9,11 @@ import { useGateway } from '~/composables/useGateway'
 
 const msg = useMessage()
 const { search } = useGateway()
-const { keys, loading, error, load, create, revoke } = useKeys()
+const { keys, loading, error, load, create, revoke, setBudget } = useKeys()
 
 const showAdd = ref(false)
+const budgetKey = ref<string | null>(null)
+const budgetForm = reactive({ daily_usd: 1.0 as number | null, on_exceed: 'downgrade' })
 const createdToken = ref<string | null>(null)
 const form = reactive({
   name: '',
@@ -63,7 +65,10 @@ const columns: DataTableColumns<ApiKeyRow> = [
     render: (r) =>
       r.revoked_at
         ? null
-        : h(NButton, { size: 'tiny', type: 'error', quaternary: true, onClick: () => revoke(r.name).then(() => msg.success('İptal edildi')) }, () => 'İptal et'),
+        : h(NSpace, { justify: 'end', size: 6 }, () => [
+            h(NButton, { size: 'tiny', onClick: () => { budgetKey.value = r.name } }, () => 'Bütçe'),
+            h(NButton, { size: 'tiny', type: 'error', quaternary: true, onClick: () => revoke(r.name).then(() => msg.success('İptal edildi')) }, () => 'İptal et'),
+          ]),
   },
 ]
 </script>
@@ -96,6 +101,24 @@ const columns: DataTableColumns<ApiKeyRow> = [
       <n-space justify="end">
         <n-button @click="showAdd = false">Vazgeç</n-button>
         <n-button type="primary" @click="onCreate">Oluştur</n-button>
+      </n-space>
+    </template>
+  </n-modal>
+
+  <n-modal :show="!!budgetKey" preset="card" :title="`Bütçe: ${budgetKey}`" style="width: 400px" @update:show="budgetKey = null">
+    <n-form>
+      <n-form-item label="Günlük limit (USD)"><n-input-number v-model:value="budgetForm.daily_usd" :min="0.01" :step="0.5" style="width: 100%" /></n-form-item>
+      <n-form-item label="Aşılınca">
+        <n-select v-model:value="budgetForm.on_exceed" :options="[{ label: 'Ucuz modele düş', value: 'downgrade' }, { label: 'Engelle', value: 'block' }]" />
+      </n-form-item>
+    </n-form>
+    <template #footer>
+      <n-space justify="space-between">
+        <n-button quaternary type="warning" @click="budgetKey && setBudget(budgetKey, { clear: true }).then(() => { budgetKey = null; msg.success('Bütçe sıfırlandı') })">Varsayılana dön</n-button>
+        <n-space>
+          <n-button @click="budgetKey = null">Vazgeç</n-button>
+          <n-button type="primary" @click="budgetKey && setBudget(budgetKey, { daily_usd: budgetForm.daily_usd, on_exceed: budgetForm.on_exceed }).then(() => { budgetKey = null; msg.success('Bütçe kaydedildi') })">Kaydet</n-button>
+        </n-space>
       </n-space>
     </template>
   </n-modal>

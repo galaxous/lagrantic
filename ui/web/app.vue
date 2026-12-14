@@ -6,7 +6,7 @@ import {
 } from 'naive-ui'
 import {
   GridOutline, CubeOutline, BarChartOutline, GitNetworkOutline, KeyOutline, SettingsOutline,
-  SearchOutline, MoonOutline, SunnyOutline,
+  SearchOutline, MoonOutline, SunnyOutline, LogOutOutline,
 } from '@vicons/ionicons5'
 import { useGateway } from '~/composables/useGateway'
 
@@ -87,6 +87,9 @@ onUnmounted(() => {
           <div style="flex: 1" />
           <n-button quaternary circle size="small" @click="toggleTheme" title="Tema">
             <template #icon><n-icon :component="isDark ? SunnyOutline : MoonOutline" /></template>
+          </n-button>
+          <n-button v-if="authRequired" quaternary circle size="small" @click="logout" title="Çıkış yap">
+            <template #icon><n-icon :component="LogOutOutline" /></template>
           </n-button>
         </n-layout-header>
 

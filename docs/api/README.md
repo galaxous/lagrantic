@@ -41,3 +41,10 @@ All endpoints except `GET /health` require `Authorization: Bearer <key>`.
 | `DELETE` | `/admin/models/{name}[?remove=true]` | Reset overrides or remove a runtime-added tier. |
 | `PUT` / `DELETE` | `/admin/models/order` | Reorder tiers or reset order. |
 | `POST` | `/admin/models/{name}/test` | Probe a single tier directly. |
+
+## Key Management & Audit (Admin)
+
+- `GET /admin/keys` — List API keys (name, prefix, scopes, status).
+- `POST /admin/keys` — Create an API key (`{ "name": "...", "scopes": [...], "expires_days": 30 }`).
+- `DELETE /admin/keys/{name}` — Revoke an active API key.
+- `GET /admin/audit?hours=24&limit=100` — Query recent gateway/admin audit log entries.

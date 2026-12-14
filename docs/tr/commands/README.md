@@ -31,3 +31,13 @@ lagrant backup verify [dosya]
 lagrant backup restore <dosya> --yes
 lagrant backup schedule --on-calendar daily --keep 14
 ```
+
+### `lagrant ui-domain`
+
+`lagrantic-ui` için bir domain veya subdomain üzerinde `nginx` reverse proxy yapılandırır:
+
+```bash
+sudo lagrant ui-domain lagrantic.example.com --tailscale-ip <TAILSCALE_IP>
+```
+
+Tüm bayraklar (`--public`, `--https`, `--port`) için [Web ve Masaüstü Arayüzü](/tr/commands/ui) sayfasına bakın.

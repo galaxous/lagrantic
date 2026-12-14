@@ -31,3 +31,13 @@ lagrant backup verify [file]
 lagrant backup restore <file> --yes
 lagrant backup schedule --on-calendar daily --keep 14
 ```
+
+### `lagrant ui-domain`
+
+Configure an `nginx` reverse proxy for `lagrantic-ui` on a domain or subdomain:
+
+```bash
+sudo lagrant ui-domain lagrantic.example.com --tailscale-ip <TAILSCALE_IP>
+```
+
+See [Web & Desktop UI](/commands/ui) for all flags (`--public`, `--https`, `--port`).

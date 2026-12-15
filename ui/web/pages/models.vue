@@ -7,8 +7,10 @@ import {
 import type { ModelRow } from '~/types/api'
 import { useModels } from '~/composables/useModels'
 import { useGateway } from '~/composables/useGateway'
+import { useI18n } from '~/composables/useI18n'
 
 const msg = useMessage()
+const { t } = useI18n()
 const { search } = useGateway()
 const { models, loading, error, load, toggle, patch, move, test, add, remove, resetOrder } = useModels()
 
@@ -65,7 +67,7 @@ async function onSaveEdit() {
     if (editForm.queue_wait != null && editForm.queue_wait >= 0) body.queue_wait = editForm.queue_wait
     await patch(editTarget.value, body)
     showEdit.value = false
-    msg.success(`${editTarget.value} güncellendi`)
+    msg.success(`${editTarget.value} ${t('models_updated')}`)
   } catch (e: unknown) {
     msg.error(e instanceof Error ? e.message : String(e))
   } finally {
@@ -92,16 +94,16 @@ async function onAdd() {
     })
     showAdd.value = false
     Object.assign(form, { name: '', tier: 'custom', runtime: '', model: '', api_base: '' })
-    msg.success('Model eklendi')
+    msg.success(t('models_added'))
   } catch (e: unknown) {
     msg.error(e instanceof Error ? e.message : String(e))
   }
 }
 
-const columns: DataTableColumns<ModelRow> = [
+const columns = computed<DataTableColumns<ModelRow>>(() => [
   { title: '#', key: 'position', width: 52, render: (r) => (r.position != null ? r.position + 1 : '—') },
   {
-    title: 'Ad',
+    title: t('col_name'),
     key: 'name',
     render: (r) =>
       h(NSpace, { align: 'center', size: 6 }, () => [
@@ -111,13 +113,13 @@ const columns: DataTableColumns<ModelRow> = [
       ]),
   },
   {
-    title: 'Tier',
+    title: t('col_tier'),
     key: 'tier',
     render: (r) => h(NTag, { size: 'small', bordered: false, type: r.tier === 'paid' ? 'warning' : r.tier === 'free' ? 'success' : 'info' }, () => r.tier),
   },
-  { title: 'Runtime / Model', key: 'model', render: (r) => h('div', [h('div', r.runtime), h('code', { style: 'opacity:0.65;font-size:12px' }, r.model)]) },
+  { title: `${t('col_runtime')} / ${t('col_model')}`, key: 'model', render: (r) => h('div', [h('div', r.runtime), h('code', { style: 'opacity:0.65;font-size:12px' }, r.model)]) },
   {
-    title: 'Durum',
+    title: t('col_status'),
     key: 'reason',
     render: (r) =>
       h(NSpace, { align: 'center', size: 6 }, () => [
@@ -126,7 +128,7 @@ const columns: DataTableColumns<ModelRow> = [
       ]),
   },
   {
-    title: 'Etkin',
+    title: t('models_enabled'),
     key: 'enabled',
     render: (r) => h(NSwitch, { value: r.enabled, 'onUpdate:value': () => toggle(r.name, r.enabled).catch((e) => msg.error(e.message)) }),
   },
@@ -138,32 +140,32 @@ const columns: DataTableColumns<ModelRow> = [
       h(NSpace, { justify: 'end', size: 6 }, () => [
         h(NButton, { size: 'tiny', disabled: idx === 0, onClick: () => move(r.name, -1) }, () => '↑'),
         h(NButton, { size: 'tiny', disabled: idx === filtered.value.length - 1, onClick: () => move(r.name, 1) }, () => '↓'),
-        h(NButton, { size: 'tiny', onClick: () => openEdit(r) }, () => 'Düzenle'),
-        h(NButton, { size: 'tiny', onClick: () => onTest(r.name) }, () => 'Test'),
+        h(NButton, { size: 'tiny', onClick: () => openEdit(r) }, () => t('edit')),
+        h(NButton, { size: 'tiny', onClick: () => onTest(r.name) }, () => t('models_test')),
         h(
           NButton,
           {
             size: 'tiny',
             type: 'error',
             quaternary: true,
-            onClick: () => remove(r.name, r.source === 'runtime').then(() => msg.success('Tamam')).catch((e) => msg.error(e.message)),
+            onClick: () => remove(r.name, r.source === 'runtime').then(() => msg.success(t('ok'))).catch((e) => msg.error(e.message)),
           },
-          () => (r.source === 'runtime' ? 'Sil' : 'Sıfırla'),
+          () => (r.source === 'runtime' ? t('delete') : t('reset')),
         ),
       ]),
   },
-]
+])
 </script>
 
 <template>
   <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px">
     <div>
-      <h1 style="margin: 0; font-size: 22px">Modeller</h1>
-      <div style="opacity: 0.65">Yönlendirme zinciri — değişiklikler bir sonraki istekte geçerli olur</div>
+      <h1 style="margin: 0; font-size: 22px">{{ t('models_title') }}</h1>
+      <div style="opacity: 0.65">{{ t('models_sub') }}</div>
     </div>
     <n-space>
-      <n-button @click="resetOrder">Sırayı sıfırla</n-button>
-      <n-button type="primary" @click="showAdd = true">Model ekle</n-button>
+      <n-button @click="resetOrder">{{ t('models_reset_order') }}</n-button>
+      <n-button type="primary" @click="showAdd = true">{{ t('models_add') }}</n-button>
     </n-space>
   </div>
 
@@ -172,54 +174,54 @@ const columns: DataTableColumns<ModelRow> = [
   </n-card>
   <div v-if="error" style="color: #d1332a; margin-top: 12px">{{ error }}</div>
 
-  <n-modal v-model:show="showAdd" preset="card" title="Model ekle" style="width: 440px">
+  <n-modal v-model:show="showAdd" preset="card" :title="t('models_add')" style="width: 440px">
     <n-form>
-      <n-form-item label="Ad"><n-input v-model:value="form.name" placeholder="ör. my-model" /></n-form-item>
-      <n-form-item label="Tier">
+      <n-form-item :label="t('col_name')"><n-input v-model:value="form.name" placeholder="my-model" /></n-form-item>
+      <n-form-item :label="t('col_tier')">
         <n-select v-model:value="form.tier" :options="['custom', 'free', 'local', 'paid'].map((v) => ({ label: v, value: v }))" />
       </n-form-item>
-      <n-form-item label="Runtime"><n-input v-model:value="form.runtime" placeholder="openai, anthropic, gemini…" /></n-form-item>
-      <n-form-item label="Model"><n-input v-model:value="form.model" placeholder="model kimliği" /></n-form-item>
-      <n-form-item label="API base (opsiyonel)"><n-input v-model:value="form.api_base" /></n-form-item>
+      <n-form-item :label="t('col_runtime')"><n-input v-model:value="form.runtime" placeholder="openai, anthropic, gemini…" /></n-form-item>
+      <n-form-item :label="t('col_model')"><n-input v-model:value="form.model" :placeholder="t('models_model_id')" /></n-form-item>
+      <n-form-item :label="t('models_api_base')"><n-input v-model:value="form.api_base" /></n-form-item>
     </n-form>
     <template #footer>
       <n-space justify="end">
-        <n-button @click="showAdd = false">Vazgeç</n-button>
-        <n-button type="primary" @click="onAdd">Ekle</n-button>
+        <n-button @click="showAdd = false">{{ t('cancel') }}</n-button>
+        <n-button type="primary" @click="onAdd">{{ t('add') }}</n-button>
       </n-space>
     </template>
   </n-modal>
 
-  <n-modal v-model:show="showEdit" preset="card" :title="`Düzenle: ${editTarget}`" style="width: 460px">
+  <n-modal v-model:show="showEdit" preset="card" :title="`${t('edit')}: ${editTarget}`" style="width: 460px">
     <n-form label-placement="top">
-      <n-form-item label="Model kimliği">
-        <n-input v-model:value="editForm.model" placeholder="model kimliği" />
+      <n-form-item :label="t('models_model_id')">
+        <n-input v-model:value="editForm.model" :placeholder="t('models_model_id')" />
       </n-form-item>
-      <n-form-item label="Zaman aşımı (sn)">
-        <n-input-number v-model:value="editForm.timeout" :min="1" :step="5" clearable style="width: 100%" placeholder="varsayılan" />
+      <n-form-item :label="t('models_timeout')">
+        <n-input-number v-model:value="editForm.timeout" :min="1" :step="5" clearable style="width: 100%" :placeholder="t('default_placeholder')" />
       </n-form-item>
-      <n-form-item label="Girdi fiyatı ($ / 1M token)">
-        <n-input-number v-model:value="editForm.price_in" :min="0" :step="0.1" clearable style="width: 100%" placeholder="varsayılan" />
+      <n-form-item :label="t('models_price_in')">
+        <n-input-number v-model:value="editForm.price_in" :min="0" :step="0.1" clearable style="width: 100%" :placeholder="t('default_placeholder')" />
       </n-form-item>
-      <n-form-item label="Çıktı fiyatı ($ / 1M token)">
-        <n-input-number v-model:value="editForm.price_out" :min="0" :step="0.1" clearable style="width: 100%" placeholder="varsayılan" />
+      <n-form-item :label="t('models_price_out')">
+        <n-input-number v-model:value="editForm.price_out" :min="0" :step="0.1" clearable style="width: 100%" :placeholder="t('default_placeholder')" />
       </n-form-item>
-      <n-form-item label="Max eşzamanlılık (0 = limitsiz)">
-        <n-input-number v-model:value="editForm.max_concurrency" :min="0" :step="1" clearable style="width: 100%" placeholder="varsayılan" />
+      <n-form-item :label="t('models_max_conc')">
+        <n-input-number v-model:value="editForm.max_concurrency" :min="0" :step="1" clearable style="width: 100%" :placeholder="t('default_placeholder')" />
       </n-form-item>
-      <n-form-item label="Kuyruk bekleme (sn)">
-        <n-input-number v-model:value="editForm.queue_wait" :min="0" :step="5" clearable style="width: 100%" placeholder="varsayılan" />
+      <n-form-item :label="t('models_queue_wait')">
+        <n-input-number v-model:value="editForm.queue_wait" :min="0" :step="5" clearable style="width: 100%" :placeholder="t('default_placeholder')" />
       </n-form-item>
     </n-form>
     <template #footer>
       <n-space justify="end">
-        <n-button @click="showEdit = false">Vazgeç</n-button>
-        <n-button type="primary" :loading="savingEdit" @click="onSaveEdit">Kaydet</n-button>
+        <n-button @click="showEdit = false">{{ t('cancel') }}</n-button>
+        <n-button type="primary" :loading="savingEdit" @click="onSaveEdit">{{ t('save') }}</n-button>
       </n-space>
     </template>
   </n-modal>
 
-  <n-modal :show="!!testResult" preset="card" :title="`Test: ${testResult?.name}`" style="width: 480px" @update:show="testResult = null">
+  <n-modal :show="!!testResult" preset="card" :title="`${t('models_test')}: ${testResult?.name}`" style="width: 480px" @update:show="testResult = null">
     <pre style="margin: 0; white-space: pre-wrap; font-size: 12px">{{ JSON.stringify(testResult?.data, null, 2) }}</pre>
   </n-modal>
 </template>

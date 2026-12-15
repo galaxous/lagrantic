@@ -6,8 +6,10 @@ import {
 } from 'naive-ui'
 import { useKeys, type ApiKeyRow } from '~/composables/useKeys'
 import { useGateway } from '~/composables/useGateway'
+import { useI18n } from '~/composables/useI18n'
 
 const msg = useMessage()
+const { t } = useI18n()
 const { search } = useGateway()
 const { keys, loading, error, load, create, revoke, setBudget } = useKeys()
 
@@ -36,17 +38,17 @@ async function onCreate() {
     showAdd.value = false
     form.name = ''
     form.expires_days = null
-    msg.success('Anahtar oluşturuldu')
+    msg.success(t('keys_created'))
   } catch (e: unknown) {
     msg.error(e instanceof Error ? e.message : String(e))
   }
 }
 
-const columns: DataTableColumns<ApiKeyRow> = [
-  { title: 'Ad', key: 'name', render: (r) => h('b', r.name) },
-  { title: 'Ön ek', key: 'prefix', render: (r) => h('code', r.prefix ?? '—') },
+const columns = computed<DataTableColumns<ApiKeyRow>>(() => [
+  { title: t('col_name'), key: 'name', render: (r) => h('b', r.name) },
+  { title: t('keys_prefix'), key: 'prefix', render: (r) => h('code', r.prefix ?? '—') },
   {
-    title: 'Kapsamlar',
+    title: t('keys_scopes'),
     key: 'scopes',
     render: (r) => {
       const list = Array.isArray(r.scopes) ? r.scopes : String(r.scopes ?? '').split(',').filter(Boolean)
@@ -54,9 +56,9 @@ const columns: DataTableColumns<ApiKeyRow> = [
     },
   },
   {
-    title: 'Durum',
+    title: t('col_status'),
     key: 'revoked_at',
-    render: (r) => h(NTag, { size: 'small', type: r.revoked_at ? 'error' : 'success', bordered: false }, () => (r.revoked_at ? 'iptal' : 'aktif')),
+    render: (r) => h(NTag, { size: 'small', type: r.revoked_at ? 'error' : 'success', bordered: false }, () => (r.revoked_at ? t('keys_revoked') : t('keys_active'))),
   },
   {
     title: '',
@@ -66,23 +68,23 @@ const columns: DataTableColumns<ApiKeyRow> = [
       r.revoked_at
         ? null
         : h(NSpace, { justify: 'end', size: 6 }, () => [
-            h(NButton, { size: 'tiny', onClick: () => { budgetKey.value = r.name } }, () => 'Bütçe'),
-            h(NButton, { size: 'tiny', type: 'error', quaternary: true, onClick: () => revoke(r.name).then(() => msg.success('İptal edildi')) }, () => 'İptal et'),
+            h(NButton, { size: 'tiny', onClick: () => { budgetKey.value = r.name } }, () => t('keys_budget')),
+            h(NButton, { size: 'tiny', type: 'error', quaternary: true, onClick: () => revoke(r.name).then(() => msg.success(t('keys_revoked_msg'))) }, () => t('keys_revoke')),
           ]),
   },
-]
+])
 </script>
 
 <template>
   <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px">
     <div>
-      <h1 style="margin: 0; font-size: 22px">API Anahtarları</h1>
-      <div style="opacity: 0.65">Gateway erişim anahtarlarını oluşturun ve yönetin</div>
+      <h1 style="margin: 0; font-size: 22px">{{ t('keys_title') }}</h1>
+      <div style="opacity: 0.65">{{ t('keys_sub') }}</div>
     </div>
-    <n-button type="primary" @click="showAdd = true">Anahtar oluştur</n-button>
+    <n-button type="primary" @click="showAdd = true">{{ t('keys_create') }}</n-button>
   </div>
 
-  <n-alert v-if="createdToken" type="success" title="Yeni API Anahtarı (yalnızca bir kez gösterilir)" closable style="margin-bottom: 16px" @close="createdToken = null">
+  <n-alert v-if="createdToken" type="success" :title="t('keys_token_title')" closable style="margin-bottom: 16px" @close="createdToken = null">
     <code style="user-select: all">{{ createdToken }}</code>
   </n-alert>
 
@@ -91,33 +93,36 @@ const columns: DataTableColumns<ApiKeyRow> = [
   </n-card>
   <div v-if="error" style="color: #d1332a; margin-top: 12px">{{ error }}</div>
 
-  <n-modal v-model:show="showAdd" preset="card" title="Yeni API Anahtarı" style="width: 440px">
+  <n-modal v-model:show="showAdd" preset="card" :title="t('keys_create')" style="width: 440px">
     <n-form>
-      <n-form-item label="Ad"><n-input v-model:value="form.name" placeholder="ör. macbook-pro" /></n-form-item>
-      <n-form-item label="Kapsamlar"><n-select v-model:value="form.scopes" multiple :options="scopeOptions" /></n-form-item>
-      <n-form-item label="Geçerlilik (gün, opsiyonel)"><n-input-number v-model:value="form.expires_days" :min="1" style="width: 100%" /></n-form-item>
+      <n-form-item :label="t('col_name')"><n-input v-model:value="form.name" placeholder="macbook-pro" /></n-form-item>
+      <n-form-item :label="t('keys_scopes')"><n-select v-model:value="form.scopes" multiple :options="scopeOptions" /></n-form-item>
+      <n-form-item :label="t('keys_expires')"><n-input-number v-model:value="form.expires_days" :min="1" style="width: 100%" /></n-form-item>
     </n-form>
     <template #footer>
       <n-space justify="end">
-        <n-button @click="showAdd = false">Vazgeç</n-button>
-        <n-button type="primary" @click="onCreate">Oluştur</n-button>
+        <n-button @click="showAdd = false">{{ t('cancel') }}</n-button>
+        <n-button type="primary" @click="onCreate">{{ t('create') }}</n-button>
       </n-space>
     </template>
   </n-modal>
 
-  <n-modal :show="!!budgetKey" preset="card" :title="`Bütçe: ${budgetKey}`" style="width: 400px" @update:show="budgetKey = null">
+  <n-modal :show="!!budgetKey" preset="card" :title="`${t('keys_budget')}: ${budgetKey}`" style="width: 400px" @update:show="budgetKey = null">
     <n-form>
-      <n-form-item label="Günlük limit (USD)"><n-input-number v-model:value="budgetForm.daily_usd" :min="0.01" :step="0.5" style="width: 100%" /></n-form-item>
-      <n-form-item label="Aşılınca">
-        <n-select v-model:value="budgetForm.on_exceed" :options="[{ label: 'Ucuz modele düş', value: 'downgrade' }, { label: 'Engelle', value: 'block' }]" />
+      <n-form-item :label="t('keys_budget_limit')"><n-input-number v-model:value="budgetForm.daily_usd" :min="0.01" :step="0.5" style="width: 100%" /></n-form-item>
+      <n-form-item :label="t('usage_on_exceed')">
+        <n-select
+          v-model:value="budgetForm.on_exceed"
+          :options="[{ label: t('usage_downgrade'), value: 'downgrade' }, { label: t('usage_block'), value: 'block' }]"
+        />
       </n-form-item>
     </n-form>
     <template #footer>
       <n-space justify="space-between">
-        <n-button quaternary type="warning" @click="budgetKey && setBudget(budgetKey, { clear: true }).then(() => { budgetKey = null; msg.success('Bütçe sıfırlandı') })">Varsayılana dön</n-button>
+        <n-button quaternary type="warning" @click="budgetKey && setBudget(budgetKey, { clear: true }).then(() => { budgetKey = null; msg.success(t('keys_budget_reset')) })">{{ t('keys_budget_default') }}</n-button>
         <n-space>
-          <n-button @click="budgetKey = null">Vazgeç</n-button>
-          <n-button type="primary" @click="budgetKey && setBudget(budgetKey, { daily_usd: budgetForm.daily_usd, on_exceed: budgetForm.on_exceed }).then(() => { budgetKey = null; msg.success('Bütçe kaydedildi') })">Kaydet</n-button>
+          <n-button @click="budgetKey = null">{{ t('cancel') }}</n-button>
+          <n-button type="primary" @click="budgetKey && setBudget(budgetKey, { daily_usd: budgetForm.daily_usd, on_exceed: budgetForm.on_exceed }).then(() => { budgetKey = null; msg.success(t('keys_budget_saved')) })">{{ t('save') }}</n-button>
         </n-space>
       </n-space>
     </template>

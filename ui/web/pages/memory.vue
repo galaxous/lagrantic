@@ -8,8 +8,10 @@ import {
 import type { MemorySession, MemoryStatRow } from '~/types/api'
 import { useMemory } from '~/composables/useMemory'
 import { useGateway } from '~/composables/useGateway'
+import { useI18n } from '~/composables/useI18n'
 
 const msg = useMessage()
+const { t, dateLocale } = useI18n()
 const { health, search } = useGateway()
 const {
   stats, sessions, days, loading, activeSession, drawerOpen, drawerLoading,
@@ -35,7 +37,7 @@ const filteredSessions = computed(() => {
 
 const drawerRoleOptions = computed(() => {
   const roles = Array.from(new Set((activeSession.value?.nodes ?? []).map((n) => n.role)))
-  return [{ label: 'Tüm roller', value: 'all' }, ...roles.map((r) => ({ label: r, value: r }))]
+  return [{ label: t('mem_all_roles'), value: 'all' }, ...roles.map((r) => ({ label: r, value: r }))]
 })
 
 const filteredDrawerNodes = computed(() => {
@@ -59,7 +61,7 @@ function openAddModal(sessionId?: string) {
 
 async function onAddNode() {
   if (!nodeForm.session_id.trim() || !nodeForm.content.trim()) {
-    msg.warning('Oturum ve içerik zorunlu')
+    msg.warning(t('mem_required'))
     return
   }
   savingNode.value = true
@@ -70,7 +72,7 @@ async function onAddNode() {
       content: nodeForm.content.trim(),
     })
     showAdd.value = false
-    msg.success('Memory kaydı eklendi')
+    msg.success(t('mem_added'))
   } catch (e: unknown) {
     msg.error(e instanceof Error ? e.message : String(e))
   } finally {
@@ -81,7 +83,7 @@ async function onAddNode() {
 async function onForgetNode(sessionId: string, nodeId: string) {
   try {
     await forgetNode(sessionId, nodeId)
-    msg.success('Düğüm silindi')
+    msg.success(t('mem_node_deleted'))
   } catch (e: unknown) {
     msg.error(e instanceof Error ? e.message : String(e))
   }
@@ -90,54 +92,54 @@ async function onForgetNode(sessionId: string, nodeId: string) {
 async function onForgetSession(sessionId: string) {
   try {
     await forgetSession(sessionId)
-    msg.success('Oturum silindi')
+    msg.success(t('mem_session_deleted'))
   } catch (e: unknown) {
     msg.error(e instanceof Error ? e.message : String(e))
   }
 }
 
-const statCols: DataTableColumns<MemoryStatRow> = [
-  { title: 'Kaynak', key: 'source', render: (r) => h('b', r.source) },
-  { title: 'Sorgu', key: 'queries', align: 'right' },
-  { title: 'İsabet', key: 'hits', align: 'right' },
-  { title: 'İsabet oranı', key: 'hit_rate_pct', render: (r) => h(NProgress, { type: 'line', percentage: r.hit_rate_pct || 0 }) },
-  { title: 'Ort. düğüm', key: 'avg_nodes', align: 'right' },
-  { title: 'Tahmini token', key: 'total_est_tokens', align: 'right' },
-]
+const statCols = computed<DataTableColumns<MemoryStatRow>>(() => [
+  { title: t('mem_col_source'), key: 'source', render: (r) => h('b', r.source) },
+  { title: t('mem_col_queries'), key: 'queries', align: 'right' },
+  { title: t('mem_col_hits'), key: 'hits', align: 'right' },
+  { title: t('mem_col_hit_rate'), key: 'hit_rate_pct', render: (r) => h(NProgress, { type: 'line', percentage: r.hit_rate_pct || 0 }) },
+  { title: t('mem_col_avg_nodes'), key: 'avg_nodes', align: 'right' },
+  { title: t('mem_col_est_tokens'), key: 'total_est_tokens', align: 'right' },
+])
 
-const sesCols: DataTableColumns<MemorySession> = [
-  { title: 'Oturum', key: 'session_id', render: (r) => h('code', r.session_id) },
-  { title: 'Düğüm', key: 'nodes', align: 'right' },
-  { title: 'Son etkinlik', key: 'last_activity', render: (r) => new Date(r.last_activity * 1000).toLocaleString('tr-TR') },
-]
+const sesCols = computed<DataTableColumns<MemorySession>>(() => [
+  { title: t('mem_col_session'), key: 'session_id', render: (r) => h('code', r.session_id) },
+  { title: t('mem_nodes'), key: 'nodes', align: 'right' },
+  { title: t('mem_col_last_activity'), key: 'last_activity', render: (r) => new Date(r.last_activity * 1000).toLocaleString(dateLocale.value) },
+])
 </script>
 
 <template>
   <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px">
     <div>
-      <h1 style="margin: 0; font-size: 22px">Memory</h1>
-      <div style="opacity: 0.65">Bağlam grafiği, isabet oranı ve oturumlar</div>
+      <h1 style="margin: 0; font-size: 22px">{{ t('mem_title') }}</h1>
+      <div style="opacity: 0.65">{{ t('mem_sub') }}</div>
     </div>
     <n-space align="center">
-      <n-button size="small" type="primary" @click="openAddModal()">Kayıt ekle</n-button>
+      <n-button size="small" type="primary" @click="openAddModal()">{{ t('mem_add_node') }}</n-button>
       <n-radio-group v-model:value="days" size="small">
-        <n-radio-button :value="1">Bugün</n-radio-button>
-        <n-radio-button :value="7">7 gün</n-radio-button>
-        <n-radio-button :value="30">30 gün</n-radio-button>
+        <n-radio-button :value="1">{{ t('range_today') }}</n-radio-button>
+        <n-radio-button :value="7">{{ t('range_7d') }}</n-radio-button>
+        <n-radio-button :value="30">{{ t('range_30d') }}</n-radio-button>
       </n-radio-group>
     </n-space>
   </div>
 
   <n-grid :cols="3" :x-gap="14" :y-gap="14" style="margin-bottom: 20px">
-    <n-gi><n-card><n-statistic label="Oturum" :value="health?.memory?.sessions ?? 0" /></n-card></n-gi>
-    <n-gi><n-card><n-statistic label="Düğüm" :value="health?.memory?.nodes ?? 0" /></n-card></n-gi>
-    <n-gi><n-card><n-statistic label="Bağlantı" :value="health?.memory?.edges ?? 0" /></n-card></n-gi>
+    <n-gi><n-card><n-statistic :label="t('mem_sessions')" :value="health?.memory?.sessions ?? 0" /></n-card></n-gi>
+    <n-gi><n-card><n-statistic :label="t('mem_nodes')" :value="health?.memory?.nodes ?? 0" /></n-card></n-gi>
+    <n-gi><n-card><n-statistic :label="t('mem_edges')" :value="health?.memory?.edges ?? 0" /></n-card></n-gi>
   </n-grid>
 
-  <n-card title="Memory Arama" size="small" style="margin-bottom: 20px">
+  <n-card :title="t('mem_search_title')" size="small" style="margin-bottom: 20px">
     <n-space>
-      <n-input v-model:value="memQuery" placeholder="Memory içinde ara…" style="width: 340px" @keyup.enter="searchContext(memQuery)" />
-      <n-button type="primary" :loading="searching" @click="searchContext(memQuery)">Ara</n-button>
+      <n-input v-model:value="memQuery" :placeholder="t('mem_search_placeholder')" style="width: 340px" @keyup.enter="searchContext(memQuery)" />
+      <n-button type="primary" :loading="searching" @click="searchContext(memQuery)">{{ t('mem_search_btn') }}</n-button>
     </n-space>
     <div v-if="searchResults.length" style="margin-top: 12px">
       <n-card v-for="(r, i) in searchResults" :key="r.id || i" size="small" style="margin-bottom: 8px">
@@ -147,11 +149,11 @@ const sesCols: DataTableColumns<MemorySession> = [
     </div>
   </n-card>
 
-  <n-card title="Bağlam sorguları" size="small" content-style="padding: 0" style="margin-bottom: 20px">
+  <n-card :title="t('mem_queries_title')" size="small" content-style="padding: 0" style="margin-bottom: 20px">
     <n-data-table :columns="statCols" :data="stats" :loading="loading" :bordered="false" />
   </n-card>
 
-  <n-card title="Oturumlar" size="small" content-style="padding: 0">
+  <n-card :title="t('mem_sessions')" size="small" content-style="padding: 0">
     <n-data-table
       :columns="sesCols"
       :data="filteredSessions"
@@ -162,19 +164,21 @@ const sesCols: DataTableColumns<MemorySession> = [
   </n-card>
 
   <n-drawer v-model:show="drawerOpen" :width="560">
-    <n-drawer-content :title="activeSession?.session_id ?? 'Oturum'" closable>
+    <n-drawer-content :title="activeSession?.session_id ?? t('mem_col_session')" closable>
       <n-spin v-if="drawerLoading" />
       <template v-else-if="activeSession">
         <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap">
-          <span style="opacity: 0.65">{{ filteredDrawerNodes.length }} / {{ activeSession.nodes.length }} düğüm · {{ activeSession.edges.length }} bağlantı</span>
+          <span style="opacity: 0.65">
+            {{ filteredDrawerNodes.length }} / {{ activeSession.nodes.length }} {{ t('nodes_suffix') }} · {{ activeSession.edges.length }} {{ t('mem_edges').toLowerCase() }}
+          </span>
           <n-space align="center" size="small">
             <n-select v-model:value="roleFilter" :options="drawerRoleOptions" size="tiny" style="width: 130px" />
-            <n-button size="tiny" type="primary" secondary @click="openAddModal(activeSession.session_id)">+ Ekle</n-button>
+            <n-button size="tiny" type="primary" secondary @click="openAddModal(activeSession.session_id)">+ {{ t('add') }}</n-button>
             <n-popconfirm @positive-click="onForgetSession(activeSession.session_id)">
               <template #trigger>
-                <n-button size="tiny" type="error">Oturumu sil</n-button>
+                <n-button size="tiny" type="error">{{ t('mem_delete_session') }}</n-button>
               </template>
-              Bu oturumdaki tüm düğümler silinsin mi?
+              {{ t('mem_confirm_session') }}
             </n-popconfirm>
           </n-space>
         </div>
@@ -183,9 +187,9 @@ const sesCols: DataTableColumns<MemorySession> = [
             <n-tag size="tiny" :bordered="false" :type="roleTagType(n.role)">{{ n.role }}</n-tag>
             <n-popconfirm @positive-click="onForgetNode(activeSession.session_id, n.id)">
               <template #trigger>
-                <n-button size="tiny" quaternary type="error">Sil</n-button>
+                <n-button size="tiny" quaternary type="error">{{ t('delete') }}</n-button>
               </template>
-              Bu düğüm silinsin mi?
+              {{ t('mem_confirm_node') }}
             </n-popconfirm>
           </div>
           <pre style="margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 12px">{{ n.content.slice(0, 1500) }}</pre>
@@ -194,29 +198,29 @@ const sesCols: DataTableColumns<MemorySession> = [
     </n-drawer-content>
   </n-drawer>
 
-  <n-modal v-model:show="showAdd" preset="card" title="Memory kaydı ekle" style="width: 480px">
+  <n-modal v-model:show="showAdd" preset="card" :title="t('mem_modal_title')" style="width: 480px">
     <n-form label-placement="top">
-      <n-form-item label="Oturum (session_id)">
-        <n-input v-model:value="nodeForm.session_id" placeholder="ör. project:middle-agentic-..." />
+      <n-form-item :label="`${t('mem_col_session')} (session_id)`">
+        <n-input v-model:value="nodeForm.session_id" placeholder="project:middle-agentic-..." />
       </n-form-item>
-      <n-form-item label="Rol">
+      <n-form-item :label="t('mem_role')">
         <n-select
           v-model:value="nodeForm.role"
           :options="[
-            { label: 'decision (mimari/ürün kararı)', value: 'decision' },
-            { label: 'fact (kalıcı proje bilgisi)', value: 'fact' },
-            { label: 'note (not / gotcha / TODO)', value: 'note' },
+            { label: t('mem_role_decision'), value: 'decision' },
+            { label: t('mem_role_fact'), value: 'fact' },
+            { label: t('mem_role_note'), value: 'note' },
           ]"
         />
       </n-form-item>
-      <n-form-item label="İçerik">
-        <n-input v-model:value="nodeForm.content" type="textarea" :autosize="{ minRows: 3, maxRows: 8 }" placeholder="Kısa, tek başına anlaşılır bir kayıt yazın…" />
+      <n-form-item :label="t('mem_content')">
+        <n-input v-model:value="nodeForm.content" type="textarea" :autosize="{ minRows: 3, maxRows: 8 }" :placeholder="t('mem_content_placeholder')" />
       </n-form-item>
     </n-form>
     <template #footer>
       <n-space justify="end">
-        <n-button @click="showAdd = false">İptal</n-button>
-        <n-button type="primary" :loading="savingNode" @click="onAddNode">Kaydet</n-button>
+        <n-button @click="showAdd = false">{{ t('cancel') }}</n-button>
+        <n-button type="primary" :loading="savingNode" @click="onAddNode">{{ t('save') }}</n-button>
       </n-space>
     </template>
   </n-modal>

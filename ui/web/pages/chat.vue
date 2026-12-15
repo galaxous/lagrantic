@@ -3,9 +3,11 @@ import { computed, nextTick, watch } from 'vue'
 import { NCard, NSelect, NInput, NButton, NSpace, NTag, NAlert, NSwitch, NList, NListItem, useMessage } from 'naive-ui'
 import { useGateway } from '~/composables/useGateway'
 import { useChat } from '~/composables/useChat'
+import { useI18n } from '~/composables/useI18n'
 import { renderMarkdown } from '~/utils/markdown'
 
 const msg = useMessage()
+const { t } = useI18n()
 const { health } = useGateway()
 const { chats, activeChat, activeId, messages, sending, error, newChat, selectChat, deleteChat, toggleRetain, send, stop, clear } = useChat()
 
@@ -14,7 +16,7 @@ const input = ref('')
 const scrollBox = ref<HTMLElement | null>(null)
 
 const modelOptions = computed(() => [
-  { label: 'Otomatik (zincir)', value: '' },
+  { label: t('chat_auto_model'), value: '' },
   ...(health.value?.chain ?? []).map((c) => ({ label: `${c.name} (${c.model})`, value: c.name })),
 ])
 
@@ -47,18 +49,18 @@ async function onMarkdownClick(e: MouseEvent) {
   if (!pre?.textContent) return
   try {
     await navigator.clipboard.writeText(pre.textContent)
-    msg.success('Kod kopyalandı')
+    msg.success(t('chat_copied'))
   } catch {
-    msg.error('Kopyalanamadı')
+    msg.error(t('chat_copy_failed'))
   }
 }
 </script>
 
 <template>
   <div style="display: grid; grid-template-columns: 230px 1fr; gap: 16px; align-items: start">
-    <n-card size="small" title="Sohbetler" content-style="padding: 8px">
+    <n-card size="small" :title="t('chat_threads')" content-style="padding: 8px">
       <template #header-extra>
-        <n-button size="tiny" type="primary" @click="newChat">Yeni</n-button>
+        <n-button size="tiny" type="primary" @click="newChat">{{ t('chat_new') }}</n-button>
       </template>
       <n-list hoverable clickable :show-divider="false">
         <n-list-item
@@ -78,21 +80,21 @@ async function onMarkdownClick(e: MouseEvent) {
     <div>
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px">
         <div>
-          <h1 style="margin: 0; font-size: 22px">Sohbet</h1>
-          <div style="opacity: 0.65">Canlı akış (SSE) · Varsayılan: tarayıcıda saklanır</div>
+          <h1 style="margin: 0; font-size: 22px">{{ t('chat_title') }}</h1>
+          <div style="opacity: 0.65">{{ t('chat_sub') }}</div>
         </div>
         <n-space align="center">
-          <span style="font-size: 12.5px; opacity: 0.8">DB'de sakla</span>
+          <span style="font-size: 12.5px; opacity: 0.8">{{ t('chat_retain') }}</span>
           <n-switch :value="activeChat?.retain" size="small" @update:value="toggleRetain" />
-          <n-select v-model:value="selectedModel" :options="modelOptions" placeholder="Otomatik (zincir)" style="width: 220px" />
-          <n-button size="small" @click="clear">Temizle</n-button>
+          <n-select v-model:value="selectedModel" :options="modelOptions" :placeholder="t('chat_auto_model')" style="width: 220px" />
+          <n-button size="small" @click="clear">{{ t('chat_clear') }}</n-button>
         </n-space>
       </div>
 
       <n-card style="margin-bottom: 14px" content-style="padding: 0">
         <div ref="scrollBox" style="min-height: 360px; max-height: 55vh; overflow: auto; padding: 16px" @click="onMarkdownClick">
           <div v-if="!messages.length" style="opacity: 0.5; text-align: center; padding: 80px 0">
-            Test etmek için aşağıya bir mesaj yazın.
+            {{ t('chat_empty') }}
           </div>
           <div v-for="(m, i) in messages" :key="i" style="margin-bottom: 16px">
             <div style="font-size: 11px; font-weight: 600; text-transform: uppercase; opacity: 0.6; margin-bottom: 4px">
@@ -112,12 +114,12 @@ async function onMarkdownClick(e: MouseEvent) {
           v-model:value="input"
           type="textarea"
           :autosize="{ minRows: 1, maxRows: 5 }"
-          placeholder="Mesaj yazın… (Gönder: Enter, Yeni satır: Shift+Enter)"
+          :placeholder="t('chat_placeholder')"
           :disabled="sending"
           @keydown="onKeydown"
         />
-        <n-button v-if="sending" type="error" secondary @click="stop">Durdur</n-button>
-        <n-button v-else type="primary" @click="onSend">Gönder</n-button>
+        <n-button v-if="sending" type="error" secondary @click="stop">{{ t('chat_stop') }}</n-button>
+        <n-button v-else type="primary" @click="onSend">{{ t('chat_send') }}</n-button>
       </div>
     </div>
   </div>

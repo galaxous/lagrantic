@@ -41,10 +41,10 @@ sudo lagrant ui-domain lagrantic.example.com --public --https
 
 - **Dashboard (`/`):** Gateway health, ready model count, daily budget progress, memory stats, and model chain status.
 - **Models (`/models`):** Enable/disable tiers, reorder routing chain, edit live overrides (`PATCH /admin/models/{name}`), run live probe tests, add/remove runtime models, or reset overrides.
-- **Usage (`/usage`):** Request, token, and cost breakdowns by model, key, job, or day, plus gateway-wide daily budget settings.
+- **Usage (`/usage`):** Interactive trend/distribution chart (requests, tokens, cost) and table breakdown by model, key, job, or day, plus gateway-wide daily budget settings.
 - **Memory (`/memory`):** Context hit-rate stats, semantic/context search (`POST /v1/memory/context`), manual `decision`/`fact`/`note` creation (`POST /v1/memory/events`), session graph viewer with role filter, and per-node or full-session soft-delete (`POST /v1/memory/forget`).
 - **Keys (`/keys`):** List, create (with scopes and expiry), revoke API keys, and set per-key daily USD budgets.
 - **Chat (`/chat`):** Live SSE-streaming test console against the gateway (`POST /v1/chat/completions`) with Markdown & copyable code blocks, stop/cancel, model selection, browser `localStorage` chat history, and an optional **Retain in DB** toggle.
 - **Audit (`/audit`):** Filterable timeline of gateway and admin requests (`GET /admin/audit`).
 - **Backups (`/backups`):** SQLite backup schedule status, backup file list (`GET /admin/backups`), and one-click manual backup trigger (`POST /admin/backups`).
-- **Settings (`/settings`):** Gateway node info, dark/light theme toggle, and auth status.
+- **Settings (`/settings`):** Gateway node info, dark/light theme toggle, **EN / TR** language selector (also available in the top bar), and auth status.

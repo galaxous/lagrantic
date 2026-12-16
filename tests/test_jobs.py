@@ -122,3 +122,80 @@ async def test_scheduled_run_skips_overlap(admin_settings: Settings, fake_llm: F
     skipped = await execute_job(state, job, trigger="schedule")
     assert skipped["status"] == "skipped"
     assert "still active" in (skipped["error"] or "")
+
+
+def test_wait_input_pause_resume_conflict_and_reject(admin_settings: Settings, fake_llm: FakeLLM) -> None:
+    fake_llm.behaviour["openai/m-primary"] = "Final approved report!"
+    with TestClient(create_app(admin_settings)) as client:
+        created = client.post(
+            "/admin/jobs",
+            json={
+                "name": "gated-report",
+                "schedule_kind": "manual",
+                "steps": [
+                    {"type": "health"},
+                    {"type": "wait_input", "prompt": "Proceed with summary?"},
+                    {"type": "llm", "prompt": "Generate report from:\n{{prev}}"},
+                ],
+            },
+            headers=_headers(),
+        )
+        assert created.status_code == 201
+        job = created.json()
+
+        # Run pauses at step #2 wait_input
+        paused = client.post(f"/admin/jobs/{job['id']}/run", headers=_headers())
+        assert paused.status_code == 200
+        run = paused.json()
+        assert run["status"] == "waiting_input"
+        assert run["wait_prompt"] == "Proceed with summary?"
+        assert run["current_step"] == 2
+        assert run["expires_at"] is not None
+
+        # Pending filter lists this run
+        pending = client.get("/admin/jobs/runs", params={"status": "waiting_input"}, headers=_headers())
+        assert pending.status_code == 200
+        assert [r["id"] for r in pending.json()["data"]] == [run["id"]]
+
+        # Resume with custom reply -> runs step #3 llm with user input injected
+        resumed = client.post(
+            f"/admin/jobs/runs/{run['id']}/resume",
+            json={"approve": True, "reply": "Keep it short", "actor": "telegram"},
+            headers=_headers(),
+        )
+        assert resumed.status_code == 200, resumed.text
+        done = resumed.json()
+        assert done["status"] == "completed"
+        assert done["output"] == "Final approved report!"
+        assert "Keep it short" in fake_llm.calls[-1]["messages"][-1]["content"]
+
+        # Second resume attempt on already-completed run returns 409 Conflict
+        dup = client.post(
+            f"/admin/jobs/runs/{run['id']}/resume",
+            json={"approve": True, "reply": "", "actor": "ui"},
+            headers=_headers(),
+        )
+        assert dup.status_code == 409
+
+        # Second run -> reject/cancel
+        paused2 = client.post(f"/admin/jobs/{job['id']}/run", headers=_headers()).json()
+        assert paused2["status"] == "waiting_input"
+        cancelled = client.post(
+            f"/admin/jobs/runs/{paused2['id']}/cancel",
+            json={"reply": "not needed", "actor": "ui"},
+            headers=_headers(),
+        )
+        assert cancelled.status_code == 200
+        assert cancelled.json()["status"] == "cancelled"
+        assert "not needed" in (cancelled.json()["error"] or "")
+
+
+def test_wait_input_expiry(admin_settings: Settings) -> None:
+    app = create_app(admin_settings)
+    store = app.state.gateway.jobs
+    job = store.create_job(name="expiring-job", steps=[{"type": "wait_input", "prompt": "hi"}])
+    run = store.create_run(job, trigger="manual", status="running")
+    store.pause_run(run["id"], next_step=1, wait_prompt="hi", ttl_seconds=-1.0)
+    expired = store.expire_stale_waiting_runs()
+    assert expired == 1
+    assert store.get_run(run["id"])["status"] == "expired"

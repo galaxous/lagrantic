@@ -20,7 +20,7 @@ from middle_agentic.providers.chain import UnknownModelError
 from middle_agentic.server.api_keys import ApiKeyError
 from middle_agentic.server.audit import AuditLog
 from middle_agentic.server.auth import require_scopes
-from middle_agentic.server.jobs import JobError, execute_job
+from middle_agentic.server.jobs import JobConflictError, JobError, execute_job, resume_run
 from middle_agentic.server.overrides import OverrideError
 from middle_agentic.server.state import GatewayState, get_state
 from middle_agentic.server.usage import UsageLedger
@@ -411,14 +411,49 @@ async def create_job(body: JobCreate, request: Request) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+class JobResumeBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reply: str = Field(default="", max_length=10_000)
+    approve: bool = True
+    actor: str = Field(default="ui", max_length=40)
+
+
 @router.get("/jobs/runs")
 async def list_all_job_runs(
     request: Request,
     job_id: str | None = Query(default=None),
+    status: str | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=200),
 ) -> dict[str, Any]:
     state = get_state(request)
-    return {"data": state.jobs.list_runs(job_id=job_id, limit=limit)}
+    return {"data": state.jobs.list_runs(job_id=job_id, status=status, limit=limit)}
+
+
+@router.post("/jobs/runs/{run_id}/resume")
+async def resume_job_run(run_id: str, body: JobResumeBody, request: Request) -> dict[str, Any]:
+    state = get_state(request)
+    try:
+        return await resume_run(state, run_id, reply=body.reply, approve=body.approve, actor=body.actor)
+    except JobConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except JobError as exc:
+        status = 404 if str(exc).startswith("no run ") else 400
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+
+
+@router.post("/jobs/runs/{run_id}/cancel")
+async def cancel_job_run(run_id: str, request: Request, body: JobResumeBody | None = None) -> dict[str, Any]:
+    state = get_state(request)
+    reason = body.reply if body else ""
+    actor = body.actor if body else "ui"
+    try:
+        return await resume_run(state, run_id, reply=reason, approve=False, actor=actor)
+    except JobConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except JobError as exc:
+        status = 404 if str(exc).startswith("no run ") else 400
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
 
 
 @router.patch("/jobs/{job_id}")

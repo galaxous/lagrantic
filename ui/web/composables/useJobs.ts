@@ -1,7 +1,7 @@
 import { apiFetch } from './useApi'
 
 export interface JobStep {
-  type: 'llm' | 'http_get' | 'health' | 'gh_safe'
+  type: 'llm' | 'http_get' | 'health' | 'gh_safe' | 'wait_input'
   prompt?: string
   model?: string
   system?: string
@@ -42,6 +42,9 @@ export interface JobRunRow {
   model?: string | null
   output: string
   error?: string | null
+  current_step?: number
+  wait_prompt?: string | null
+  expires_at?: number | null
   steps_log: Array<{
     step: number
     type: string
@@ -58,7 +61,10 @@ export function useJobs() {
   const runs = ref<JobRunRow[]>([])
   const loading = ref(false)
   const runningId = ref<string | null>(null)
+  const resumingId = ref<string | null>(null)
   const error = ref<string | null>(null)
+
+  const pendingRuns = computed(() => runs.value.filter((r) => r.status === 'waiting_input'))
 
   async function load() {
     loading.value = true
@@ -103,5 +109,19 @@ export function useJobs() {
     }
   }
 
-  return { jobs, runs, loading, runningId, error, load, create, update, remove, runNow }
+  async function resumeRun(runId: string, opts: { approve: boolean; reply?: string }): Promise<JobRunRow> {
+    resumingId.value = runId
+    try {
+      const res = await apiFetch<JobRunRow>(`admin/jobs/runs/${encodeURIComponent(runId)}/resume`, {
+        method: 'POST',
+        body: { approve: opts.approve, reply: opts.reply ?? '', actor: 'ui' },
+      })
+      await load()
+      return res
+    } finally {
+      resumingId.value = null
+    }
+  }
+
+  return { jobs, runs, pendingRuns, loading, runningId, resumingId, error, load, create, update, remove, runNow, resumeRun }
 }

@@ -52,4 +52,6 @@
 | `PATCH` | `/admin/jobs/{job_id}` | İşin zamanlamasını, adımlarını, etkin durumunu, zaman aşımını, yeniden deneme veya Telegram bildirimini günceller. |
 | `DELETE` | `/admin/jobs/{job_id}` | Bir işi ve çalıştırma geçmişini siler. |
 | `POST` | `/admin/jobs/{job_id}/run` | Bir işi anında manuel olarak çalıştırır ve çalıştırma kaydını döner. |
-| `GET` | `/admin/jobs/runs` | Son iş çalıştırma geçmişini listeler (`?job_id=...&limit=50`). |
+| `GET` | `/admin/jobs/runs` | Son iş çalıştırma geçmişini listeler (`?job_id=...&status=waiting_input&limit=50`). |
+| `POST` | `/admin/jobs/runs/{run_id}/resume` | `waiting_input` durumundaki bir işi onay/yanıt ile kaldığı adımdan devam ettirir (atomik kilit; zaten çözüldüyse 409). |
+| `POST` | `/admin/jobs/runs/{run_id}/cancel` | Duraklatılmış `waiting_input` iş çalıştırmasını reddedip iptal eder. |

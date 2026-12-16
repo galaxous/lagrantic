@@ -208,6 +208,14 @@ const messages = {
     jobs_prev_hint: 'Use {{prev}} to inject the previous step output',
     jobs_output: 'Output',
     jobs_steps_log: 'Step log',
+    jobs_pending_title: 'Waiting for your input',
+    jobs_reply_placeholder: 'Optional reply or instructions…',
+    jobs_approve_resume: 'Approve & Resume',
+    jobs_reject: 'Reject',
+    jobs_wait_prompt_placeholder: 'Prompt shown to user in UI & Telegram…',
+    jobs_resumed_ok: 'Resumed and completed',
+    jobs_rejected_ok: 'Run cancelled',
+    jobs_waiting_msg: 'Paused — waiting for input',
 
     // Audit
     audit_title: 'Audit Log',
@@ -448,6 +456,14 @@ const messages = {
     jobs_prev_hint: 'Önceki adım çıktısını eklemek için {{prev}} kullanın',
     jobs_output: 'Çıktı',
     jobs_steps_log: 'Adım günlüğü',
+    jobs_pending_title: 'Onay / Yanıt Bekleyen İşler',
+    jobs_reply_placeholder: 'İsteğe bağlı yanıt veya ek talimat…',
+    jobs_approve_resume: 'Onayla & Devam Et',
+    jobs_reject: 'Reddet',
+    jobs_wait_prompt_placeholder: 'UI ve Telegramda gösterilecek onay sorusu…',
+    jobs_resumed_ok: 'Devam ettirildi ve tamamlandı',
+    jobs_rejected_ok: 'Çalıştırma iptal edildi',
+    jobs_waiting_msg: 'Duraklatıldı — onay/yanıt bekliyor',
 
     // Audit
     audit_title: 'Denetim Kaydı',

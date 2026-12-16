@@ -39,7 +39,8 @@ logger = logging.getLogger("middle_agentic.jobs")
 MAX_STEPS = 5
 MAX_HTTP_BYTES = 32_768
 MAX_OUTPUT_CHARS = 16_000
-VALID_STEP_TYPES = frozenset({"llm", "http_get", "health", "gh_safe"})
+WAIT_INPUT_TTL_SECONDS = 86_400.0
+VALID_STEP_TYPES = frozenset({"llm", "http_get", "health", "gh_safe", "wait_input"})
 VALID_SCHEDULE_KINDS = frozenset({"manual", "interval", "cron"})
 GH_SAFE_RO_SUBCOMMANDS = frozenset({"status", "list", "view", "diff", "checks", "search"})
 
@@ -76,6 +77,9 @@ CREATE TABLE IF NOT EXISTS job_runs (
     output          TEXT NOT NULL DEFAULT '',
     error           TEXT,
     steps_log_json  TEXT NOT NULL DEFAULT '[]',
+    current_step    INTEGER NOT NULL DEFAULT 0,
+    wait_prompt     TEXT,
+    expires_at      REAL,
     FOREIGN KEY(job_id) REFERENCES jobs(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_job_runs_job_started ON job_runs(job_id, started_at DESC);
@@ -85,6 +89,10 @@ CREATE INDEX IF NOT EXISTS idx_job_runs_started ON job_runs(started_at DESC);
 
 class JobError(ValueError):
     """Invalid job definition or operation."""
+
+
+class JobConflictError(JobError):
+    """Run is not in a resumable waiting_input state."""
 
 
 # -- 5-field cron evaluator (zero external dependencies) ---------------------------------
@@ -223,6 +231,8 @@ def validate_steps(steps: list[dict[str, Any]]) -> list[dict[str, Any]]:
             if not any(a in GH_SAFE_RO_SUBCOMMANDS for a in args[:3]):
                 raise JobError(f"step {idx} (gh_safe): only read-only subcommands {sorted(GH_SAFE_RO_SUBCOMMANDS)} are allowed")
             step["args"] = [a.strip() for a in args]
+        elif stype == "wait_input":
+            step["prompt"] = str(raw.get("prompt") or "Awaiting approval or input to continue.").strip()
         cleaned.append(step)
     return cleaned
 
@@ -234,6 +244,15 @@ class JobStore:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as conn:
             conn.executescript(SCHEMA)
+            existing = {r[1] for r in conn.execute("PRAGMA table_info(job_runs)").fetchall()}
+            for col, ddl in (
+                ("current_step", "INTEGER NOT NULL DEFAULT 0"),
+                ("wait_prompt", "TEXT"),
+                ("expires_at", "REAL"),
+            ):
+                if col not in existing:
+                    conn.execute(f"ALTER TABLE job_runs ADD COLUMN {col} {ddl}")
+            conn.commit()
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path, timeout=30)
@@ -277,6 +296,9 @@ class JobStore:
             "output": row["output"],
             "error": row["error"],
             "steps_log": json.loads(row["steps_log_json"] or "[]"),
+            "current_step": row["current_step"],
+            "wait_prompt": row["wait_prompt"],
+            "expires_at": row["expires_at"],
         }
 
     def list_jobs(self) -> list[dict[str, Any]]:
@@ -470,18 +492,77 @@ class JobStore:
             row = conn.execute("SELECT * FROM job_runs WHERE id = ?", (run_id,)).fetchone()
         return self._row_to_run(row) if row else None
 
-    def list_runs(self, job_id: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+    def pause_run(
+        self,
+        run_id: str,
+        *,
+        next_step: int,
+        wait_prompt: str,
+        output: str = "",
+        model: str | None = None,
+        steps_log: list[dict[str, Any]] | None = None,
+        ttl_seconds: float = WAIT_INPUT_TTL_SECONDS,
+    ) -> dict[str, Any]:
+        expires_at = time.time() + ttl_seconds
         with closing(self._connect()) as conn:
-            if job_id:
-                rows = conn.execute(
-                    "SELECT * FROM job_runs WHERE job_id = ? ORDER BY started_at DESC LIMIT ?",
-                    (job_id, limit),
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    "SELECT * FROM job_runs ORDER BY started_at DESC LIMIT ?",
-                    (limit,),
-                ).fetchall()
+            conn.execute(
+                """
+                UPDATE job_runs
+                SET status = 'waiting_input', current_step = ?, wait_prompt = ?, expires_at = ?,
+                    output = ?, model = ?, steps_log_json = ?
+                WHERE id = ?
+                """,
+                (next_step, wait_prompt[:1000], expires_at, output[:MAX_OUTPUT_CHARS], model, json.dumps(steps_log or []), run_id),
+            )
+            conn.commit()
+        return self.get_run(run_id)  # type: ignore[return-value]
+
+    def claim_waiting_run(self, run_id: str) -> dict[str, Any]:
+        """Atomically transition a waiting_input run to running so concurrent UI+Telegram replies cannot double-run."""
+        with closing(self._connect()) as conn:
+            cur = conn.execute(
+                "UPDATE job_runs SET status = 'running', wait_prompt = NULL, expires_at = NULL WHERE id = ? AND status = 'waiting_input'",
+                (run_id,),
+            )
+            conn.commit()
+            if cur.rowcount != 1:
+                row = conn.execute("SELECT status FROM job_runs WHERE id = ?", (run_id,)).fetchone()
+                if row is None:
+                    raise JobError(f"no run '{run_id}'")
+                raise JobConflictError(f"run '{run_id}' is '{row['status']}', not 'waiting_input'")
+        return self.get_run(run_id)  # type: ignore[return-value]
+
+    def expire_stale_waiting_runs(self, now: float | None = None) -> int:
+        ts = now if now is not None else time.time()
+        with closing(self._connect()) as conn:
+            cur = conn.execute(
+                """
+                UPDATE job_runs
+                SET status = 'expired', finished_at = ?, error = 'expired after waiting for input',
+                    wait_prompt = NULL, expires_at = NULL
+                WHERE status = 'waiting_input' AND expires_at IS NOT NULL AND expires_at <= ?
+                """,
+                (ts, ts),
+            )
+            conn.commit()
+            return cur.rowcount
+
+    def list_runs(self, job_id: str | None = None, status: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if job_id:
+            clauses.append("job_id = ?")
+            params.append(job_id)
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        params.append(limit)
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                f"SELECT * FROM job_runs {where} ORDER BY started_at DESC LIMIT ?",
+                params,
+            ).fetchall()
         return [self._row_to_run(r) for r in rows]
 
 
@@ -596,8 +677,124 @@ async def _run_step(state: GatewayState, job: dict[str, Any], step: dict[str, An
     raise JobError(f"unsupported step type '{stype}'")
 
 
+async def _execute_steps_from(
+    state: GatewayState,
+    job: dict[str, Any],
+    run_id: str,
+    *,
+    trigger: str,
+    start_index: int = 0,
+    prev_output: str = "",
+    serving_model: str | None = None,
+    steps_log: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    store = state.jobs
+    log = list(steps_log or [])
+    timeout = max(5.0, float(job.get("timeout_seconds") or 120.0))
+    max_retries = max(0, int(job.get("max_retries") or 0))
+
+    try:
+        for i in range(start_index, len(job["steps"])):
+            idx = i + 1
+            step = job["steps"][i]
+            if step["type"] == "wait_input":
+                prompt_text = str(step.get("prompt") or "Awaiting approval or input to continue.").replace(
+                    "{{prev}}", prev_output
+                )
+                log.append({
+                    "step": idx,
+                    "type": "wait_input",
+                    "status": "waiting_input",
+                    "attempts": 1,
+                    "duration_ms": 0,
+                    "output": prompt_text[:500],
+                })
+                paused = store.pause_run(
+                    run_id,
+                    next_step=i + 1,
+                    wait_prompt=prompt_text,
+                    output=prev_output,
+                    model=serving_model,
+                    steps_log=log,
+                )
+                preview = prev_output.strip()[:700]
+                msg_lines = [
+                    f"[Hermes · {job['name']}] WAITING INPUT (run {run_id})",
+                    prompt_text[:400],
+                ]
+                if preview:
+                    msg_lines.append(f"\n{preview}")
+                msg_lines.append(f"\n/approve {run_id}\n/reply {run_id} <text>\n/reject {run_id}")
+                await _notify_telegram("\n".join(msg_lines))
+                return paused
+
+            attempt = 0
+            step_start = time.time()
+            while True:
+                attempt += 1
+                try:
+                    out, model_used = await asyncio.wait_for(_run_step(state, job, step, prev_output), timeout=timeout)
+                    if model_used:
+                        serving_model = model_used
+                    prev_output = out
+                    log.append({
+                        "step": idx,
+                        "type": step["type"],
+                        "status": "ok",
+                        "attempts": attempt,
+                        "duration_ms": int((time.time() - step_start) * 1000),
+                        "output": out[:1000],
+                    })
+                    break
+                except Exception as exc:  # noqa: BLE001
+                    if attempt <= max_retries:
+                        await asyncio.sleep(min(2.0 * attempt, 5.0))
+                        continue
+                    log.append({
+                        "step": idx,
+                        "type": step["type"],
+                        "status": "error",
+                        "attempts": attempt,
+                        "duration_ms": int((time.time() - step_start) * 1000),
+                        "error": str(exc)[:500],
+                    })
+                    raise
+
+        finished = store.finish_run(
+            run_id,
+            status="completed",
+            output=prev_output,
+            model=serving_model,
+            steps_log=log,
+        )
+        if state.memory_enabled and prev_output.strip():
+            await state.memory.record_exchange(
+                job["session_id"],
+                f"[job:{job['name']}] ({trigger})",
+                prev_output[:MAX_OUTPUT_CHARS],
+                {"source": "job", "job_id": job["id"], "run_id": run_id, "model": serving_model},
+            )
+        if int(job.get("notify_telegram") or 0) == 1:
+            preview = prev_output.strip()[:1200]
+            await _notify_telegram(f"[Hermes · {job['name']}] OK\n\n{preview}")
+        return finished
+    except Exception as exc:  # noqa: BLE001
+        err_text = f"{type(exc).__name__}: {exc}"
+        finished = store.finish_run(
+            run_id,
+            status="failed",
+            output=prev_output,
+            error=err_text,
+            model=serving_model,
+            steps_log=log,
+        )
+        if int(job.get("notify_telegram") or 0) in (1, 2):
+            await _notify_telegram(f"[Hermes · {job['name']}] FAILED\n{err_text[:600]}")
+        return finished
+
+
 async def execute_job(state: GatewayState, job: dict[str, Any], *, trigger: str = "manual") -> dict[str, Any]:
-    """Execute all steps of a job sequentially, recording logs, memory, and optional Telegram push."""
+    """Execute all steps of a job sequentially, pausing at any `wait_input` gate."""
     store = state.jobs
     if trigger == "schedule" and store.has_active_run(job["id"]):
         store.mark_scheduled_advance(job)
@@ -612,81 +809,73 @@ async def execute_job(state: GatewayState, job: dict[str, Any], *, trigger: str 
             conn.commit()
 
     run = store.create_run(job, trigger=trigger, status="running")
-    steps_log: list[dict[str, Any]] = []
-    prev_output = ""
-    serving_model: str | None = None
-    timeout = max(5.0, float(job.get("timeout_seconds") or 120.0))
-    max_retries = max(0, int(job.get("max_retries") or 0))
+    return await _execute_steps_from(state, job, run["id"], trigger=trigger)
 
-    try:
-        for idx, step in enumerate(job["steps"], start=1):
-            attempt = 0
-            step_start = time.time()
-            while True:
-                attempt += 1
-                try:
-                    out, model_used = await asyncio.wait_for(_run_step(state, job, step, prev_output), timeout=timeout)
-                    if model_used:
-                        serving_model = model_used
-                    prev_output = out
-                    steps_log.append({
-                        "step": idx,
-                        "type": step["type"],
-                        "status": "ok",
-                        "attempts": attempt,
-                        "duration_ms": int((time.time() - step_start) * 1000),
-                        "output": out[:1000],
-                    })
-                    break
-                except Exception as exc:  # noqa: BLE001
-                    if attempt <= max_retries:
-                        await asyncio.sleep(min(2.0 * attempt, 5.0))
-                        continue
-                    steps_log.append({
-                        "step": idx,
-                        "type": step["type"],
-                        "status": "error",
-                        "attempts": attempt,
-                        "duration_ms": int((time.time() - step_start) * 1000),
-                        "error": str(exc)[:500],
-                    })
-                    raise
 
-        finished = store.finish_run(
-            run["id"],
-            status="completed",
-            output=prev_output,
-            model=serving_model,
-            steps_log=steps_log,
-        )
-        if state.memory_enabled and prev_output.strip():
-            await state.memory.record_exchange(
-                job["session_id"],
-                f"[job:{job['name']}] ({trigger})",
-                prev_output[:MAX_OUTPUT_CHARS],
-                {"source": "job", "job_id": job["id"], "run_id": run["id"], "model": serving_model},
-            )
-        if int(job.get("notify_telegram") or 0) == 1:
-            preview = prev_output.strip()[:1200]
-            await _notify_telegram(f"[Hermes · {job['name']}] OK\n\n{preview}")
-        return finished
-    except Exception as exc:  # noqa: BLE001
-        err_text = f"{type(exc).__name__}: {exc}"
-        finished = store.finish_run(
-            run["id"],
-            status="failed",
-            output=prev_output,
-            error=err_text,
-            model=serving_model,
-            steps_log=steps_log,
+async def resume_run(
+    state: GatewayState,
+    run_id: str,
+    *,
+    reply: str = "",
+    approve: bool = True,
+    actor: str = "ui",
+) -> dict[str, Any]:
+    """Resume or reject a paused `waiting_input` run from either Web UI or Telegram."""
+    store = state.jobs
+    claimed = store.claim_waiting_run(run_id)
+    job = store.get_job(claimed["job_id"])
+    if not job:
+        return store.finish_run(run_id, status="failed", error=f"parent job '{claimed['job_id']}' no longer exists")
+
+    log = list(claimed.get("steps_log") or [])
+    clean_reply = reply.strip()
+    if not approve:
+        log.append({
+            "step": int(claimed.get("current_step") or 0),
+            "type": "wait_input",
+            "status": "cancelled",
+            "attempts": 1,
+            "duration_ms": 0,
+            "error": f"rejected by {actor}" + (f": {clean_reply}" if clean_reply else ""),
+        })
+        cancelled = store.finish_run(
+            run_id,
+            status="cancelled",
+            output=claimed.get("output") or "",
+            error=f"rejected by {actor}" + (f": {clean_reply}" if clean_reply else ""),
+            model=claimed.get("model"),
+            steps_log=log,
         )
         if int(job.get("notify_telegram") or 0) in (1, 2):
-            await _notify_telegram(f"[Hermes · {job['name']}] FAILED\n{err_text[:600]}")
-        return finished
+            await _notify_telegram(f"[Hermes · {job['name']}] CANCELLED by {actor} (run {run_id})")
+        return cancelled
+
+    log.append({
+        "step": int(claimed.get("current_step") or 0),
+        "type": "wait_input",
+        "status": "ok",
+        "attempts": 1,
+        "duration_ms": 0,
+        "output": f"[{actor}] {clean_reply or 'approved'}"[:500],
+    })
+    prev = claimed.get("output") or ""
+    if clean_reply:
+        prev = f"{prev}\n\n[User input ({actor})]: {clean_reply}" if prev else clean_reply
+
+    return await _execute_steps_from(
+        state,
+        job,
+        run_id,
+        trigger=f"{claimed['trigger']}:resumed({actor})",
+        start_index=int(claimed.get("current_step") or 0),
+        prev_output=prev,
+        serving_model=claimed.get("model"),
+        steps_log=log,
+    )
 
 
 class JobScheduler:
-    """Background asyncio loop that checks due jobs every `poll_seconds`."""
+    """Background asyncio loop that expires stale waits and triggers due jobs every `poll_seconds`."""
 
     def __init__(self, state: GatewayState, poll_seconds: float = 15.0) -> None:
         self.state = state
@@ -709,6 +898,9 @@ class JobScheduler:
     async def _loop(self) -> None:
         while True:
             try:
+                expired = self.state.jobs.expire_stale_waiting_runs()
+                if expired:
+                    logger.info("expired %d stale waiting_input job run(s)", expired)
                 for job in self.state.jobs.due_jobs():
                     self.state.spawn(execute_job(self.state, job, trigger="schedule"))
             except Exception:  # noqa: BLE001

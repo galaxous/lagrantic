@@ -143,8 +143,71 @@ async def handle_update(
             tg_client,
             cfg.bot_token,
             chat_id,
-            "lagrantic Hermes bot ready.\nCommands:\n/status - Gateway health\n/reset - Start a new memory session\nSend any message to chat.",
+            "lagrantic Hermes bot ready.\nCommands:\n"
+            "/status - Gateway health\n"
+            "/pending - List jobs waiting for input\n"
+            "/approve <run_id> - Approve a waiting job\n"
+            "/reply <run_id> <text> - Reply and resume a waiting job\n"
+            "/reject <run_id> [reason] - Cancel a waiting job\n"
+            "/reset - Start a new memory session\n"
+            "Send any message to chat.",
         )
+        return
+
+    if text.startswith("/pending"):
+        auth_headers = {"Authorization": f"Bearer {cfg.gateway_api_key}"} if cfg.gateway_api_key else {}
+        try:
+            resp = await gw_client.get(
+                f"{cfg.gateway_url}/admin/jobs/runs",
+                params={"status": "waiting_input", "limit": 20},
+                headers=auth_headers,
+            )
+            if resp.status_code >= 400:
+                reply = f"Gateway HTTP {resp.status_code}: {resp.text[:300]}"
+            else:
+                items = resp.json().get("data") or []
+                if not items:
+                    reply = "No jobs waiting for input."
+                else:
+                    lines = ["Pending approvals:"]
+                    for r in items:
+                        lines.append(f"- {r['id']} · {r['job_name']}: {(r.get('wait_prompt') or '')[:140]}")
+                    lines.append("\nUse /approve <run_id>, /reply <run_id> <text>, or /reject <run_id>")
+                    reply = "\n".join(lines)
+        except Exception as exc:  # noqa: BLE001
+            reply = f"Gateway error: {exc}"
+        await send_message(tg_client, cfg.bot_token, chat_id, reply)
+        return
+
+    if text.startswith("/approve") or text.startswith("/reply") or text.startswith("/reject"):
+        parts = text.split(None, 2)
+        cmd = parts[0].split("@", 1)[0]
+        if len(parts) < 2:
+            await send_message(tg_client, cfg.bot_token, chat_id, f"Usage: {cmd} <run_id> [text]")
+            return
+        run_id = parts[1].strip()
+        extra = parts[2].strip() if len(parts) > 2 else ""
+        if cmd == "/reply" and not extra:
+            await send_message(tg_client, cfg.bot_token, chat_id, "Usage: /reply <run_id> <text>")
+            return
+        approve = cmd != "/reject"
+        auth_headers = {"Authorization": f"Bearer {cfg.gateway_api_key}"} if cfg.gateway_api_key else {}
+        try:
+            resp = await gw_client.post(
+                f"{cfg.gateway_url}/admin/jobs/runs/{run_id}/resume",
+                json={"approve": approve, "reply": extra, "actor": "telegram"},
+                headers=auth_headers,
+            )
+            if resp.status_code >= 400:
+                reply = f"Gateway HTTP {resp.status_code}: {resp.text[:300]}"
+            else:
+                data = resp.json()
+                status = data.get("status", "?")
+                out = (data.get("output") or data.get("error") or "").strip()[:1200]
+                reply = f"[{data.get('job_name', '?')}] {status}\n\n{out}".strip()
+        except Exception as exc:  # noqa: BLE001
+            reply = f"Gateway error: {exc}"
+        await send_message(tg_client, cfg.bot_token, chat_id, reply)
         return
 
     if text.startswith("/reset"):

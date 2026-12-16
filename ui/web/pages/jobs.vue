@@ -14,10 +14,10 @@ const router = useRouter()
 const msg = useMessage()
 const { t, dateLocale } = useI18n()
 const { health, search } = useGateway()
-const { jobs, runs, loading, runningId, error, load, create, update, remove, runNow } = useJobs()
+const { jobs, runs, pendingRuns, loading, runningId, resumingId, error, load, create, update, remove, runNow, resumeRun } = useJobs()
 
 interface EditableStep {
-  type: 'llm' | 'http_get' | 'health' | 'gh_safe'
+  type: 'llm' | 'http_get' | 'health' | 'gh_safe' | 'wait_input'
   prompt: string
   url: string
   argsText: string
@@ -27,6 +27,7 @@ const showModal = ref(false)
 const editingId = ref<string | null>(null)
 const saving = ref(false)
 const activeRun = ref<JobRunRow | null>(null)
+const replyTexts = reactive<Record<string, string>>({})
 
 const form = reactive({
   name: '',
@@ -55,7 +56,7 @@ const modelOptions = computed(() => [
 
 const statusType = (s?: string | null): 'success' | 'error' | 'warning' | 'info' | 'default' => {
   if (s === 'completed' || s === 'ok') return 'success'
-  if (s === 'failed' || s === 'error') return 'error'
+  if (s === 'failed' || s === 'error' || s === 'cancelled' || s === 'expired') return 'error'
   if (s === 'running') return 'info'
   if (s === 'skipped' || s === 'waiting_input') return 'warning'
   return 'default'
@@ -115,6 +116,7 @@ async function onSave() {
   try {
     const steps = form.steps.map((s) => {
       if (s.type === 'llm') return { type: 'llm', prompt: s.prompt }
+      if (s.type === 'wait_input') return { type: 'wait_input', prompt: s.prompt || 'Awaiting approval or input to continue.' }
       if (s.type === 'http_get') return { type: 'http_get', url: s.url }
       if (s.type === 'gh_safe') return { type: 'gh_safe', args: s.argsText.trim().split(/\s+/).filter(Boolean) }
       return { type: 'health' }
@@ -147,7 +149,22 @@ async function onRun(job: JobRow) {
     const res = await runNow(job.id)
     activeRun.value = res
     if (res.status === 'completed') msg.success(`${job.name}: ${t('jobs_run_ok')}`)
+    else if (res.status === 'waiting_input') msg.warning(`${job.name}: ${t('jobs_waiting_msg')}`)
     else msg.error(`${job.name}: ${res.error || t('jobs_run_failed')}`)
+  } catch (e: unknown) {
+    msg.error(e instanceof Error ? e.message : String(e))
+  }
+}
+
+async function onRespond(run: JobRunRow, approve: boolean) {
+  try {
+    const updated = await resumeRun(run.id, { approve, reply: replyTexts[run.id] ?? '' })
+    replyTexts[run.id] = ''
+    if (activeRun.value?.id === run.id) activeRun.value = updated
+    if (!approve) msg.info(`${run.job_name}: ${t('jobs_rejected_ok')}`)
+    else if (updated.status === 'waiting_input') msg.warning(`${run.job_name}: ${t('jobs_waiting_msg')}`)
+    else if (updated.status === 'completed') msg.success(`${run.job_name}: ${t('jobs_resumed_ok')}`)
+    else msg.error(`${run.job_name}: ${updated.error || t('jobs_run_failed')}`)
   } catch (e: unknown) {
     msg.error(e instanceof Error ? e.message : String(e))
   }
@@ -218,11 +235,11 @@ const jobColumns = computed<DataTableColumns<JobRow>>(() => [
 const runColumns = computed<DataTableColumns<JobRunRow>>(() => [
   { title: t('jobs_started'), key: 'started_at', width: 165, render: (r) => new Date(r.started_at * 1000).toLocaleString(dateLocale.value) },
   { title: t('col_name'), key: 'job_name', render: (r) => h('b', r.job_name) },
-  { title: t('jobs_trigger'), key: 'trigger', width: 90, render: (r) => h(NTag, { size: 'tiny', bordered: false }, () => r.trigger) },
+  { title: t('jobs_trigger'), key: 'trigger', width: 110, render: (r) => h(NTag, { size: 'tiny', bordered: false }, () => r.trigger) },
   {
     title: t('col_status'),
     key: 'status',
-    width: 100,
+    width: 115,
     render: (r) => h(NTag, { size: 'small', bordered: false, type: statusType(r.status) }, () => r.status),
   },
   { title: t('col_model'), key: 'model', render: (r) => r.model ?? '—' },
@@ -247,6 +264,34 @@ const runColumns = computed<DataTableColumns<JobRunRow>>(() => [
       <n-button size="small" type="primary" @click="openCreate">{{ t('jobs_new') }}</n-button>
     </n-space>
   </div>
+
+  <n-card v-if="pendingRuns.length" :title="t('jobs_pending_title')" size="small" style="margin-bottom: 20px; border-color: #f0a020">
+    <n-card v-for="pr in pendingRuns" :key="pr.id" size="small" style="margin-bottom: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px">
+        <n-space align="center" size="small">
+          <b>{{ pr.job_name }}</b>
+          <n-tag size="tiny" type="warning" :bordered="false">{{ pr.id }}</n-tag>
+        </n-space>
+        <n-button size="tiny" quaternary @click="activeRun = pr">{{ t('jobs_output') }}</n-button>
+      </div>
+      <div style="margin-bottom: 8px; font-size: 13px">{{ pr.wait_prompt }}</div>
+      <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+        <n-input
+          v-model:value="replyTexts[pr.id]"
+          size="small"
+          style="flex: 1; min-width: 220px"
+          :placeholder="t('jobs_reply_placeholder')"
+          @keyup.enter="onRespond(pr, true)"
+        />
+        <n-button size="small" type="primary" :loading="resumingId === pr.id" @click="onRespond(pr, true)">
+          {{ t('jobs_approve_resume') }}
+        </n-button>
+        <n-button size="small" type="error" secondary :loading="resumingId === pr.id" @click="onRespond(pr, false)">
+          {{ t('jobs_reject') }}
+        </n-button>
+      </div>
+    </n-card>
+  </n-card>
 
   <n-card content-style="padding: 0" style="margin-bottom: 20px">
     <n-data-table :columns="jobColumns" :data="filteredJobs" :loading="loading" :bordered="false" />
@@ -313,18 +358,20 @@ const runColumns = computed<DataTableColumns<JobRunRow>>(() => [
             <n-select
               v-model:value="s.type"
               size="tiny"
-              style="width: 130px"
+              style="width: 150px"
               :options="[
                 { label: 'llm', value: 'llm' },
                 { label: 'health', value: 'health' },
                 { label: 'http_get', value: 'http_get' },
                 { label: 'gh_safe (RO)', value: 'gh_safe' },
+                { label: 'wait_input (gate)', value: 'wait_input' },
               ]"
             />
           </n-space>
           <n-button v-if="form.steps.length > 1" size="tiny" quaternary type="error" @click="removeStep(idx)">×</n-button>
         </div>
         <n-input v-if="s.type === 'llm'" v-model:value="s.prompt" type="textarea" :autosize="{ minRows: 2, maxRows: 5 }" placeholder="Prompt… ({{prev}})" />
+        <n-input v-else-if="s.type === 'wait_input'" v-model:value="s.prompt" :placeholder="t('jobs_wait_prompt_placeholder')" />
         <n-input v-else-if="s.type === 'http_get'" v-model:value="s.url" placeholder="https://example.com/health" />
         <n-input v-else-if="s.type === 'gh_safe'" v-model:value="s.argsText" placeholder="pr list --repo galaxous/lagrantic --limit 5" />
       </n-card>
@@ -349,6 +396,25 @@ const runColumns = computed<DataTableColumns<JobRunRow>>(() => [
           {{ t('jobs_continue_chat') }}
         </n-button>
       </div>
+
+      <n-card v-if="activeRun.status === 'waiting_input'" size="small" style="margin-bottom: 14px; border-color: #f0a020">
+        <div style="font-weight: 600; margin-bottom: 6px">{{ activeRun.wait_prompt }}</div>
+        <n-input
+          v-model:value="replyTexts[activeRun.id]"
+          type="textarea"
+          :autosize="{ minRows: 2, maxRows: 4 }"
+          :placeholder="t('jobs_reply_placeholder')"
+          style="margin-bottom: 10px"
+        />
+        <n-space>
+          <n-button size="small" type="primary" :loading="resumingId === activeRun.id" @click="onRespond(activeRun, true)">
+            {{ t('jobs_approve_resume') }}
+          </n-button>
+          <n-button size="small" type="error" secondary :loading="resumingId === activeRun.id" @click="onRespond(activeRun, false)">
+            {{ t('jobs_reject') }}
+          </n-button>
+        </n-space>
+      </n-card>
 
       <n-alert v-if="activeRun.error" type="error" style="margin-bottom: 12px">{{ activeRun.error }}</n-alert>
 

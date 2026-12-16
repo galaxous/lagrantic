@@ -52,4 +52,6 @@ All endpoints except `GET /health` require `Authorization: Bearer <key>`.
 | `PATCH` | `/admin/jobs/{job_id}` | Update job schedule, steps, enabled flag, timeout, retries, or Telegram notifications. |
 | `DELETE` | `/admin/jobs/{job_id}` | Delete a job and its run history. |
 | `POST` | `/admin/jobs/{job_id}/run` | Trigger an immediate manual run of a job and return its execution record. |
-| `GET` | `/admin/jobs/runs` | List recent job run history (`?job_id=...&limit=50`). |
+| `GET` | `/admin/jobs/runs` | List recent job run history (`?job_id=...&status=waiting_input&limit=50`). |
+| `POST` | `/admin/jobs/runs/{run_id}/resume` | Approve/reply to resume a `waiting_input` job run (atomic lock; returns 409 if already resolved). |
+| `POST` | `/admin/jobs/runs/{run_id}/cancel` | Reject/cancel a paused `waiting_input` job run. |

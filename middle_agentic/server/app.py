@@ -22,6 +22,7 @@ from middle_agentic.providers.chain import ModelRouter
 from middle_agentic.server import routes_admin, routes_chat, routes_hooks, routes_memory
 from middle_agentic.server.api_keys import ApiKeyStore
 from middle_agentic.server.audit import AuditLog, AuditMiddleware
+from middle_agentic.server.jobs import JobScheduler, JobStore
 from middle_agentic.server.mcp_http import mcp_lifespan, mount_mcp
 from middle_agentic.server.state import GatewayState, get_state
 from middle_agentic.server.overrides import OverrideStore
@@ -62,7 +63,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     audit = AuditLog(settings.memory.resolved_db_path())
     keys = ApiKeyStore(settings.memory.resolved_db_path(), audit=audit)
-    state = GatewayState(settings=settings, memory=memory, router=router, keys=keys, usage=usage, overrides=overrides)
+    jobs = JobStore(settings.memory.resolved_db_path())
+    state = GatewayState(settings=settings, memory=memory, router=router, keys=keys, usage=usage, overrides=overrides, jobs=jobs)
+    scheduler = JobScheduler(state)
 
     # Created before the app so the lifespan can start the MCP session manager.
     mcp_holder: dict[str, Any] = {}
@@ -79,7 +82,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         elif not _is_loopback(settings.gateway.host):
             logger.info("gateway listens on %s; every request needs a key from `magent key list`", settings.gateway.host)
         async with mcp_lifespan(mcp_holder["app"]):
-            yield
+            scheduler.start()
+            try:
+                yield
+            finally:
+                await scheduler.stop()
 
     app = FastAPI(title="Middle-Agent Gateway", version=__version__, lifespan=lifespan)
     app.state.gateway = state

@@ -1,4 +1,5 @@
 import { computed, watch } from 'vue'
+import type { MemorySession, SessionGraph } from '~/types/api'
 import { apiFetch } from './useApi'
 
 export interface ChatMessage {
@@ -11,6 +12,7 @@ export interface ChatThread {
   id: string
   title: string
   retain: boolean
+  attached?: boolean
   messages: ChatMessage[]
   updatedAt: number
 }
@@ -26,6 +28,8 @@ export function useChat() {
   const activeId = ref<string>('')
   const sending = ref(false)
   const error = ref<string | null>(null)
+  const gatewaySessions = ref<MemorySession[]>([])
+  const attaching = ref(false)
   let abortCtrl: AbortController | null = null
 
   if (typeof localStorage !== 'undefined') {
@@ -56,6 +60,53 @@ export function useChat() {
 
   const activeChat = computed(() => chats.value.find((c) => c.id === activeId.value) ?? chats.value[0])
   const messages = computed(() => activeChat.value?.messages ?? [])
+
+  async function loadGatewaySessions() {
+    try {
+      const res = await apiFetch<{ sessions: MemorySession[] }>('v1/memory/sessions?limit=50')
+      gatewaySessions.value = res.sessions ?? []
+    } catch {}
+  }
+
+  async function attachSession(sessionId: string) {
+    const sid = sessionId.trim()
+    if (!sid) return
+    stop()
+    attaching.value = true
+    error.value = null
+    try {
+      const graph = await apiFetch<SessionGraph>(`v1/memory/sessions/${encodeURIComponent(sid)}?limit=100`)
+      const loaded: ChatMessage[] = [...(graph.nodes ?? [])]
+        .sort((a, b) => a.created_at - b.created_at)
+        .map((n) => ({
+          role: n.role === 'user' ? 'user' : n.role === 'assistant' ? 'assistant' : 'system',
+          content: n.role === 'user' || n.role === 'assistant' ? n.content : `[${n.role}] ${n.content}`,
+        }))
+      const existing = chats.value.find((c) => c.id === sid)
+      if (existing) {
+        existing.messages = loaded
+        existing.retain = true
+        existing.attached = true
+        existing.updatedAt = Date.now()
+        activeId.value = existing.id
+      } else {
+        const thread: ChatThread = {
+          id: sid,
+          title: sid,
+          retain: true,
+          attached: true,
+          messages: loaded,
+          updatedAt: Date.now(),
+        }
+        chats.value.unshift(thread)
+        activeId.value = thread.id
+      }
+    } catch (e: unknown) {
+      error.value = e instanceof Error ? e.message : String(e)
+    } finally {
+      attaching.value = false
+    }
+  }
 
   function newChat() {
     stop()
@@ -107,14 +158,16 @@ export function useChat() {
     const text = prompt.trim()
     const chat = activeChat.value
     if (!text || !chat) return
-    if (!chat.messages.length) chat.title = text.slice(0, 36)
+    if (!chat.messages.length && !chat.attached) chat.title = text.slice(0, 36)
     chat.messages.push({ role: 'user', content: text })
     chat.updatedAt = Date.now()
 
     const payload = {
       ...(model ? { model } : {}),
       stream: true,
-      messages: chat.messages.map((m) => ({ role: m.role, content: m.content })),
+      messages: chat.messages
+        .filter((m) => m.role === 'user' || m.role === 'assistant')
+        .map((m) => ({ role: m.role, content: m.content })),
     }
 
     const assistantMsg: ChatMessage = reactive({ role: 'assistant', content: '', model: undefined })
@@ -201,10 +254,28 @@ export function useChat() {
     stop()
     if (activeChat.value) {
       activeChat.value.messages = []
-      activeChat.value.title = 'Yeni sohbet'
+      if (!activeChat.value.attached) activeChat.value.title = 'Yeni sohbet'
     }
     error.value = null
   }
 
-  return { chats, activeChat, activeId, messages, sending, error, newChat, selectChat, deleteChat, toggleRetain, send, stop, clear }
+  return {
+    chats,
+    activeChat,
+    activeId,
+    messages,
+    sending,
+    attaching,
+    error,
+    gatewaySessions,
+    loadGatewaySessions,
+    attachSession,
+    newChat,
+    selectChat,
+    deleteChat,
+    toggleRetain,
+    send,
+    stop,
+    clear,
+  }
 }

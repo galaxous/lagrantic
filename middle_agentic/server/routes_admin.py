@@ -20,6 +20,7 @@ from middle_agentic.providers.chain import UnknownModelError
 from middle_agentic.server.api_keys import ApiKeyError
 from middle_agentic.server.audit import AuditLog
 from middle_agentic.server.auth import require_scopes
+from middle_agentic.server.jobs import JobError, execute_job
 from middle_agentic.server.overrides import OverrideError
 from middle_agentic.server.state import GatewayState, get_state
 from middle_agentic.server.usage import UsageLedger
@@ -360,3 +361,88 @@ async def clear_budget(request: Request) -> dict[str, Any]:
     state = get_state(request)
     state.overrides.clear_budget()
     return _budget_report(state)
+
+
+# -- scheduled jobs & orchestration ------------------------------------------------------
+class JobCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=500)
+    schedule_kind: Literal["manual", "interval", "cron"] = "manual"
+    schedule_value: str = Field(default="", max_length=120)
+    steps: list[dict[str, Any]] = Field(min_length=1, max_length=5)
+    session_id: str | None = Field(default=None, max_length=120)
+    model: str | None = Field(default=None, max_length=120)
+    timeout_seconds: float = Field(default=120.0, ge=5.0, le=600.0)
+    max_retries: int = Field(default=1, ge=0, le=5)
+    notify_telegram: int = Field(default=0, ge=0, le=2)
+    enabled: bool = True
+
+
+class JobPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+    schedule_kind: Literal["manual", "interval", "cron"] | None = None
+    schedule_value: str | None = Field(default=None, max_length=120)
+    steps: list[dict[str, Any]] | None = Field(default=None, min_length=1, max_length=5)
+    session_id: str | None = Field(default=None, max_length=120)
+    model: str | None = Field(default=None, max_length=120)
+    timeout_seconds: float | None = Field(default=None, ge=5.0, le=600.0)
+    max_retries: int | None = Field(default=None, ge=0, le=5)
+    notify_telegram: int | None = Field(default=None, ge=0, le=2)
+    enabled: bool | None = None
+
+
+@router.get("/jobs")
+async def list_jobs(request: Request) -> dict[str, Any]:
+    state = get_state(request)
+    return {"data": state.jobs.list_jobs()}
+
+
+@router.post("/jobs", status_code=201)
+async def create_job(body: JobCreate, request: Request) -> dict[str, Any]:
+    state = get_state(request)
+    try:
+        return state.jobs.create_job(**body.model_dump())
+    except JobError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/jobs/runs")
+async def list_all_job_runs(
+    request: Request,
+    job_id: str | None = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+) -> dict[str, Any]:
+    state = get_state(request)
+    return {"data": state.jobs.list_runs(job_id=job_id, limit=limit)}
+
+
+@router.patch("/jobs/{job_id}")
+async def patch_job(job_id: str, body: JobPatch, request: Request) -> dict[str, Any]:
+    state = get_state(request)
+    try:
+        return state.jobs.update_job(job_id, body.model_dump(exclude_unset=True))
+    except JobError as exc:
+        status = 404 if str(exc).startswith("no job ") else 400
+        raise HTTPException(status_code=status, detail=str(exc)) from exc
+
+
+@router.delete("/jobs/{job_id}")
+async def delete_job(job_id: str, request: Request) -> dict[str, Any]:
+    state = get_state(request)
+    if not state.jobs.delete_job(job_id):
+        raise HTTPException(status_code=404, detail=f"no job '{job_id}'")
+    return {"deleted": True, "id": job_id}
+
+
+@router.post("/jobs/{job_id}/run")
+async def run_job_now(job_id: str, request: Request) -> dict[str, Any]:
+    state = get_state(request)
+    job = state.jobs.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail=f"no job '{job_id}'")
+    return await execute_job(state, job, trigger="manual")

@@ -47,3 +47,9 @@
 | `GET` | `/admin/audit?hours=24&limit=100` | Son gateway/admin denetim kayıtlarını sorgular. |
 | `GET` | `/admin/backups` | Yedekleme zamanlaması ve SQLite yedek dosyalarının listesi. |
 | `POST` | `/admin/backups` | Anında çevrimiçi SQLite yedeği alır (WAL uyumlu, gzip sıkıştırmalı, bütünlük doğrulamalı). |
+| `GET` | `/admin/jobs` | Zamanlanmış Hermes işlerini sonraki çalışma zamanı ve son durumla listeler. |
+| `POST` | `/admin/jobs` | Tekrarlayan (`cron`/`interval`) veya manuel çok adımlı iş (`llm`, `http_get`, `health`, `gh_safe`) oluşturur. |
+| `PATCH` | `/admin/jobs/{job_id}` | İşin zamanlamasını, adımlarını, etkin durumunu, zaman aşımını, yeniden deneme veya Telegram bildirimini günceller. |
+| `DELETE` | `/admin/jobs/{job_id}` | Bir işi ve çalıştırma geçmişini siler. |
+| `POST` | `/admin/jobs/{job_id}/run` | Bir işi anında manuel olarak çalıştırır ve çalıştırma kaydını döner. |
+| `GET` | `/admin/jobs/runs` | Son iş çalıştırma geçmişini listeler (`?job_id=...&limit=50`). |

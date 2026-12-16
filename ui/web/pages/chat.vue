@@ -1,17 +1,22 @@
 <script setup lang="ts">
-import { computed, nextTick, watch } from 'vue'
+import { computed, nextTick, onMounted, watch } from 'vue'
 import { NCard, NSelect, NInput, NButton, NSpace, NTag, NAlert, NSwitch, NList, NListItem, useMessage } from 'naive-ui'
 import { useGateway } from '~/composables/useGateway'
 import { useChat } from '~/composables/useChat'
 import { useI18n } from '~/composables/useI18n'
 import { renderMarkdown } from '~/utils/markdown'
 
+const route = useRoute()
 const msg = useMessage()
 const { t } = useI18n()
 const { health } = useGateway()
-const { chats, activeChat, activeId, messages, sending, error, newChat, selectChat, deleteChat, toggleRetain, send, stop, clear } = useChat()
+const {
+  chats, activeChat, activeId, messages, sending, attaching, error, gatewaySessions,
+  loadGatewaySessions, attachSession, newChat, selectChat, deleteChat, toggleRetain, send, stop, clear,
+} = useChat()
 
 const selectedModel = ref<string | null>(null)
+const selectedGatewaySession = ref<string | null>(null)
 const input = ref('')
 const scrollBox = ref<HTMLElement | null>(null)
 
@@ -20,6 +25,21 @@ const modelOptions = computed(() => [
   ...(health.value?.chain ?? []).map((c) => ({ label: `${c.name} (${c.model})`, value: c.name })),
 ])
 
+const sessionOptions = computed(() =>
+  gatewaySessions.value.map((s) => ({
+    label: `${s.session_id} (${s.nodes})`,
+    value: s.session_id,
+  })),
+)
+
+onMounted(async () => {
+  await loadGatewaySessions()
+  const qSession = typeof route.query.session === 'string' ? route.query.session.trim() : ''
+  if (qSession) {
+    await attachSession(qSession)
+  }
+})
+
 watch(
   () => messages.value.map((m) => m.content.length).join(','),
   async () => {
@@ -27,6 +47,12 @@ watch(
     if (scrollBox.value) scrollBox.value.scrollTop = scrollBox.value.scrollHeight
   },
 )
+
+async function onAttach(val: string | null) {
+  if (!val) return
+  await attachSession(val)
+  selectedGatewaySession.value = null
+}
 
 async function onSend() {
   const text = input.value
@@ -57,11 +83,23 @@ async function onMarkdownClick(e: MouseEvent) {
 </script>
 
 <template>
-  <div style="display: grid; grid-template-columns: 230px 1fr; gap: 16px; align-items: start">
+  <div style="display: grid; grid-template-columns: 245px 1fr; gap: 16px; align-items: start">
     <n-card size="small" :title="t('chat_threads')" content-style="padding: 8px">
       <template #header-extra>
         <n-button size="tiny" type="primary" @click="newChat">{{ t('chat_new') }}</n-button>
       </template>
+      <div style="margin-bottom: 8px">
+        <n-select
+          v-model:value="selectedGatewaySession"
+          :options="sessionOptions"
+          :loading="attaching"
+          :placeholder="t('chat_attach_session')"
+          filterable
+          clearable
+          size="small"
+          @update:value="onAttach"
+        />
+      </div>
       <n-list hoverable clickable :show-divider="false">
         <n-list-item
           v-for="c in chats"
@@ -70,7 +108,10 @@ async function onMarkdownClick(e: MouseEvent) {
           @click="selectChat(c.id)"
         >
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 6px">
-            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px">{{ c.title }}</span>
+            <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px">
+              <n-tag v-if="c.attached" size="tiny" type="info" :bordered="false" style="margin-right: 4px">DB</n-tag>
+              {{ c.title }}
+            </span>
             <n-button size="tiny" quaternary @click.stop="deleteChat(c.id)">×</n-button>
           </div>
         </n-list-item>
@@ -80,13 +121,17 @@ async function onMarkdownClick(e: MouseEvent) {
     <div>
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 10px">
         <div>
-          <h1 style="margin: 0; font-size: 22px">{{ t('chat_title') }}</h1>
+          <h1 style="margin: 0; font-size: 22px; display: flex; align-items: center; gap: 8px">
+            <span>{{ t('chat_title') }}</span>
+            <n-tag v-if="activeChat?.attached" size="small" type="info" :bordered="false">{{ activeChat.id }}</n-tag>
+          </h1>
           <div style="opacity: 0.65">{{ t('chat_sub') }}</div>
         </div>
         <n-space align="center">
           <span style="font-size: 12.5px; opacity: 0.8">{{ t('chat_retain') }}</span>
           <n-switch :value="activeChat?.retain" size="small" @update:value="toggleRetain" />
           <n-select v-model:value="selectedModel" :options="modelOptions" :placeholder="t('chat_auto_model')" style="width: 220px" />
+          <n-button v-if="activeChat?.attached" size="small" @click="attachSession(activeChat.id)">{{ t('refresh') }}</n-button>
           <n-button size="small" @click="clear">{{ t('chat_clear') }}</n-button>
         </n-space>
       </div>

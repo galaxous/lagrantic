@@ -47,3 +47,9 @@ All endpoints except `GET /health` require `Authorization: Bearer <key>`.
 | `GET` | `/admin/audit?hours=24&limit=100` | Query recent gateway/admin audit log entries. |
 | `GET` | `/admin/backups` | Backup schedule status and SQLite backup file list. |
 | `POST` | `/admin/backups` | Take an immediate online SQLite backup snapshot (WAL-safe, gzipped, integrity-verified). |
+| `GET` | `/admin/jobs` | List scheduled Hermes jobs with next-run timestamp and latest execution status. |
+| `POST` | `/admin/jobs` | Create a recurring (`cron`/`interval`) or manual multi-step job (`llm`, `http_get`, `health`, `gh_safe`). |
+| `PATCH` | `/admin/jobs/{job_id}` | Update job schedule, steps, enabled flag, timeout, retries, or Telegram notifications. |
+| `DELETE` | `/admin/jobs/{job_id}` | Delete a job and its run history. |
+| `POST` | `/admin/jobs/{job_id}/run` | Trigger an immediate manual run of a job and return its execution record. |
+| `GET` | `/admin/jobs/runs` | List recent job run history (`?job_id=...&limit=50`). |

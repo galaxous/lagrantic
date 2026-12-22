@@ -1,3 +1,3 @@
 """middle-agentic: one package for every node role (gateway, local LLM host and client)."""
 
-__version__ = "0.20.0"
+__version__ = "0.20.1"

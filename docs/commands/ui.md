@@ -37,6 +37,15 @@ sudo lagrant ui-domain lagrantic.example.com --public --https
 | `--public` | `false` | Listen on all interfaces (`80`) |
 | `--https` | `false` | Run `certbot --nginx` after configuring |
 
+### Cloudflare DNS-only & Tailscale MagicDNS
+
+When exposing `lagrantic-ui` only over Tailscale:
+
+- **Cloudflare DNS (DNS only / grey cloud):** Create an `A` record for your subdomain (e.g., `lagrantic.example.com`) pointing to your server's `<TAILSCALE_IP>`, and set the proxy status to **DNS only (grey cloud)**. Do not enable the orange cloud (Proxied), because Cloudflare cannot reach private `100.64.0.0/10` Tailscale addresses.
+- **Find your Tailscale IP:** Run `tailscale ip -4` on the server to get the value for `--tailscale-ip` and the DNS `A` record.
+- **Tailscale MagicDNS:** Devices connected to the same tailnet can also reach the host directly by its MagicDNS name (`http://<machine-name>.<tailnet>.ts.net:4178`), or via the custom subdomain once the DNS-only record and `nginx` config are in place.
+- **HTTPS note:** `certbot --nginx` (`--https`) uses HTTP-01 validation on port `80` and requires `--public`. For Tailscale-only setups, use plain HTTP over the encrypted WireGuard tunnel (or configure DNS-01 / `tailscale cert` separately).
+
 ## UI Pages
 
 - **Dashboard (`/`):** Gateway health, ready model count, daily budget progress, memory stats, and model chain status.

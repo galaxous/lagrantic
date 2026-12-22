@@ -37,6 +37,15 @@ sudo lagrant ui-domain lagrantic.example.com --public --https
 | `--public` | `false` | Tüm arayüzlerde (`80`) dinle |
 | `--https` | `false` | Kurulum sonrası `certbot --nginx` çalıştır |
 
+### Cloudflare DNS-only ve Tailscale MagicDNS
+
+`lagrantic-ui` servisini yalnızca Tailscale ağı üzerinden yayınlarken:
+
+- **Cloudflare DNS (DNS only / gri bulut):** Subdomain'iniz için (ör. `lagrantic.example.com`) sunucunun `<TAILSCALE_IP>` adresine işaret eden bir `A` kaydı oluşturun ve proxy durumunu **DNS only (gri bulut)** yapın. Turuncu bulutu (Proxied) açmayın; Cloudflare özel `100.64.0.0/10` Tailscale adreslerine erişemez.
+- **Tailscale IP öğrenme:** `--tailscale-ip` bayrağı ve DNS `A` kaydı için sunucuda `tailscale ip -4` komutunu çalıştırın.
+- **Tailscale MagicDNS:** Aynı tailnet'e bağlı cihazlar sunucuya doğrudan MagicDNS adıyla (`http://<makine-adi>.<tailnet>.ts.net:4178`) veya DNS-only kaydı ile `nginx` yapılandırması tamamlandıktan sonra özel subdomain üzerinden erişebilir.
+- **HTTPS notu:** `certbot --nginx` (`--https`), `80` portu üzerinden HTTP-01 doğrulaması yapar ve `--public` gerektirir. Yalnızca Tailscale kurulumlarında trafik zaten şifreli WireGuard tüneli üzerinden aktığından HTTP kullanabilirsiniz (veya DNS-01 / `tailscale cert` yöntemini ayrıca yapılandırabilirsiniz).
+
 ## Arayüz Sayfaları
 
 - **Dashboard (`/`):** Gateway sağlığı, hazır model sayısı, günlük bütçe ilerlemesi, memory istatistikleri ve model zinciri durumu.
